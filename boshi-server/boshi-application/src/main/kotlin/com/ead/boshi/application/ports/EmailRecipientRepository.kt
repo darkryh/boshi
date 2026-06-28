@@ -1,0 +1,16 @@
+package com.ead.boshi.application.ports
+
+import com.ead.boshi.domain.DeliveryStatus
+import com.ead.boshi.domain.EmailRecipient
+import com.ead.boshi.domain.MessageId
+
+interface EmailRecipientRepository {
+    fun save(recipient: EmailRecipient): EmailRecipient
+    fun saveAll(recipients: List<EmailRecipient>): List<EmailRecipient>
+    fun findByMessageId(messageId: MessageId): List<EmailRecipient>
+    fun findByMessageIds(messageIds: List<MessageId>): List<EmailRecipient>
+    fun findQueuedDue(nowMillis: Long, limit: Int): List<EmailRecipient>
+    fun findRetryDue(nowMillis: Long, limit: Int): List<EmailRecipient>
+    fun countByStatus(status: DeliveryStatus): Long
+    fun deletePermanentlyFailedBefore(beforeMillis: Long): Long
+}
