@@ -1,0 +1,24 @@
+[versions]
+# Core toolchain shared across all module
+kotlin = "2.4.0"
+katalyst = "1.0.0-alpha01"
+kotest = "5.8.1"
+mockk = "1.13.10"
+
+[libraries]
+kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
+kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+
+# --- Katalyst Framework ---
+katalyst-bom = { module = "io.github.darkryh.katalyst:katalyst-bom", version.ref = "katalyst" }
+katalyst-starter-core = { module = "io.github.darkryh.katalyst:katalyst-starter-core", version.ref = "katalyst" }
+katalyst-starter-web = { module = "io.github.darkryh.katalyst:katalyst-starter-web", version.ref = "katalyst" }
+katalyst-starter-persistence = { module = "io.github.darkryh.katalyst:katalyst-starter-persistence", version.ref = "katalyst" }
+katalyst-starter-migrations = { module = "io.github.darkryh.katalyst:katalyst-starter-migrations", version.ref = "katalyst" }
+katalyst-starter-scheduler = { module = "io.github.darkryh.katalyst:katalyst-starter-scheduler", version.ref = "katalyst" }
+katalyst-starter-test = { module = "io.github.darkryh.katalyst:katalyst-starter-test", version.ref = "katalyst" }
+
+[plugins]
+kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
