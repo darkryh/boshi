@@ -106,7 +106,7 @@ private fun SubmitEmailRequest.toCommand(sourceIp: String): SubmitEmailCommand {
     )
 }
 
-private fun com.ead.boshi.application.usecases.EmailStatusResult.toResponse(): EmailStatusResponse =
+private fun EmailStatusResult.toResponse(): EmailStatusResponse =
     EmailStatusResponse(
         messageId = messageId,
         status = status,
