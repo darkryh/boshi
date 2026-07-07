@@ -18,11 +18,15 @@ import com.ead.boshi.mail.renderer.RenderedEmail
 import com.ead.boshi.smtp.transport.client.SmtpProtocolClient
 import com.ead.boshi.smtp.transport.client.SmtpSendRequest
 import com.ead.boshi.smtp.transport.client.SmtpSendResult
+import com.ead.boshi.smtp.transport.config.DkimConfig
 import com.ead.boshi.smtp.transport.config.SmtpTransportConfig
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -55,6 +59,7 @@ class SmtpMailTransportTest {
     fun `direct mode uses recipient MX record and port 25`() {
         val transport = SmtpMailTransport(
             smtpConfig = SmtpTransportConfig(directPort = 25),
+            dkimConfig = DkimConfig(),
             smtpClient = smtpClient,
             mxResolver = mxResolver,
             renderer = renderer
@@ -77,6 +82,7 @@ class SmtpMailTransportTest {
     fun `dns failure returns dns failure result`() {
         val transport = SmtpMailTransport(
             smtpConfig = SmtpTransportConfig(directPort = 25),
+            dkimConfig = DkimConfig(),
             smtpClient = smtpClient,
             mxResolver = mxResolver,
             renderer = renderer
@@ -93,6 +99,7 @@ class SmtpMailTransportTest {
     fun `direct mode tries mx records in priority order until success`() {
         val transport = SmtpMailTransport(
             smtpConfig = SmtpTransportConfig(directPort = 25),
+            dkimConfig = DkimConfig(),
             smtpClient = smtpClient,
             mxResolver = mxResolver,
             renderer = renderer
@@ -111,5 +118,86 @@ class SmtpMailTransportTest {
 
         assertTrue(result.success)
         assertEquals("mx2.example.com", result.mxHost)
+    }
+
+    @Test
+    fun `dkim identity is attached when configured and sender domain matches`() {
+        val transport = SmtpMailTransport(
+            smtpConfig = SmtpTransportConfig(directPort = 25),
+            dkimConfig = DkimConfig(
+                enabled = true,
+                selector = "boshi",
+                domain = "example.com",
+                privateKeyBase64 = "key"
+            ),
+            smtpClient = smtpClient,
+            mxResolver = mxResolver,
+            renderer = renderer
+        )
+        val captured = slot<RenderEmailInput>()
+        every { renderer.render(capture(captured)) } returns RenderedEmail("message".toByteArray(), "<msg-1@example.com>", 7, "hash")
+        coEvery { mxResolver.resolve("example.com") } returns listOf(
+            MxRecord(domain = "example.com", host = "mx.example.com", priority = 10, resolvedAtMillis = 1L, expiresAtMillis = 2L)
+        )
+        every { smtpClient.send(any<SmtpSendRequest>()) } returns SmtpSendResult(true, SmtpReply(250, "250 OK"), null, null)
+
+        runBlocking { transport.deliver(DeliverEmailCommand(message, recipient, 1)) }
+
+        val identity = captured.captured.dkimIdentity
+        assertNotNull(identity)
+        assertEquals("example.com", identity!!.domain)
+        assertEquals("boshi", identity.selector)
+    }
+
+    @Test
+    fun `dkim identity is omitted when sender domain does not match configured domain`() {
+        val transport = SmtpMailTransport(
+            smtpConfig = SmtpTransportConfig(directPort = 25),
+            dkimConfig = DkimConfig(
+                enabled = true,
+                selector = "boshi",
+                domain = "other.com",
+                privateKeyBase64 = "key"
+            ),
+            smtpClient = smtpClient,
+            mxResolver = mxResolver,
+            renderer = renderer
+        )
+        val captured = slot<RenderEmailInput>()
+        every { renderer.render(capture(captured)) } returns RenderedEmail("message".toByteArray(), "<msg-1@example.com>", 7, "hash")
+        coEvery { mxResolver.resolve("example.com") } returns listOf(
+            MxRecord(domain = "example.com", host = "mx.example.com", priority = 10, resolvedAtMillis = 1L, expiresAtMillis = 2L)
+        )
+        every { smtpClient.send(any<SmtpSendRequest>()) } returns SmtpSendResult(true, SmtpReply(250, "250 OK"), null, null)
+
+        runBlocking { transport.deliver(DeliverEmailCommand(message, recipient, 1)) }
+
+        assertNull(captured.captured.dkimIdentity)
+    }
+
+    @Test
+    fun `dkim identity is omitted when dkim is disabled`() {
+        val transport = SmtpMailTransport(
+            smtpConfig = SmtpTransportConfig(directPort = 25),
+            dkimConfig = DkimConfig(
+                enabled = false,
+                selector = "boshi",
+                domain = "example.com",
+                privateKeyBase64 = "key"
+            ),
+            smtpClient = smtpClient,
+            mxResolver = mxResolver,
+            renderer = renderer
+        )
+        val captured = slot<RenderEmailInput>()
+        every { renderer.render(capture(captured)) } returns RenderedEmail("message".toByteArray(), "<msg-1@example.com>", 7, "hash")
+        coEvery { mxResolver.resolve("example.com") } returns listOf(
+            MxRecord(domain = "example.com", host = "mx.example.com", priority = 10, resolvedAtMillis = 1L, expiresAtMillis = 2L)
+        )
+        every { smtpClient.send(any<SmtpSendRequest>()) } returns SmtpSendResult(true, SmtpReply(250, "250 OK"), null, null)
+
+        runBlocking { transport.deliver(DeliverEmailCommand(message, recipient, 1)) }
+
+        assertNull(captured.captured.dkimIdentity)
     }
 }

@@ -6,19 +6,23 @@ import com.ead.boshi.application.ports.MailTransport
 import com.ead.boshi.application.ports.MxResolver
 import com.ead.boshi.domain.Mailbox
 import com.ead.boshi.domain.RecipientKind
+import com.ead.boshi.mail.renderer.DkimSigningIdentity
 import com.ead.boshi.mail.renderer.MailMessageRenderer
 import com.ead.boshi.mail.renderer.RenderEmailInput
 import com.ead.boshi.domain.DeliveryFailureKind
 import com.ead.boshi.domain.DeliveryMode
+import com.ead.boshi.domain.EmailAddress
 import com.ead.boshi.smtp.transport.client.SmtpProtocolClient
 import com.ead.boshi.smtp.transport.client.SmtpSendRequest
 import com.ead.boshi.smtp.transport.client.SmtpSendResult
+import com.ead.boshi.smtp.transport.config.DkimConfig
 import com.ead.boshi.smtp.transport.config.SmtpTransportConfig
 import com.ead.boshi.smtp.transport.config.TlsMode
 import io.github.darkryh.katalyst.core.component.Component
 
 class SmtpMailTransport(
     private val smtpConfig: SmtpTransportConfig,
+    private val dkimConfig: DkimConfig,
     private val smtpClient: SmtpProtocolClient,
     private val mxResolver: MxResolver,
     private val renderer: MailMessageRenderer
@@ -98,10 +102,21 @@ class SmtpMailTransport(
                 customHeaders = message.content.customHeaders,
                 messageId = message.messageId.value,
                 messageIdDomain = smtpConfig.localHostname,
-                dateMillis = System.currentTimeMillis()
+                dateMillis = System.currentTimeMillis(),
+                dkimIdentity = dkimIdentityFor(message.sender)
             )
         ).bytes
     )
+
+    private fun dkimIdentityFor(sender: EmailAddress): DkimSigningIdentity? {
+        if (!dkimConfig.isConfigured) return null
+        if (!sender.domain.equals(dkimConfig.domain, ignoreCase = true)) return null
+        return DkimSigningIdentity(
+            domain = dkimConfig.domain,
+            selector = dkimConfig.selector,
+            privateKeyDerBase64 = dkimConfig.privateKeyBase64
+        )
+    }
 
     private fun SmtpSendResult.toTransportResult(
         mode: DeliveryMode,

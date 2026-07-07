@@ -54,4 +54,10 @@ private fun productionReadinessFailures(config: ConfigProvider): List<String> = 
     if (dkimEnabled && config.stringOrNull("boshi.dkim.defaultSelector").isNullOrBlank()) {
         add("boshi.dkim.defaultSelector is required when DKIM is enabled")
     }
+    if (dkimEnabled && config.stringOrNull("boshi.dkim.domain").isNullOrBlank()) {
+        add("boshi.dkim.domain is required when DKIM is enabled")
+    }
+    if (dkimEnabled && config.stringOrNull("boshi.dkim.privateKeyBase64").isNullOrBlank()) {
+        add("boshi.dkim.privateKeyBase64 is required when DKIM is enabled")
+    }
 }

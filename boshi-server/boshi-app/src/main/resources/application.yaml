@@ -117,6 +117,8 @@ boshi:
   dkim:
     enabled: ${BOSHI_DKIM_ENABLED:false}
     defaultSelector: ${BOSHI_DKIM_SELECTOR:}
+    domain: ${BOSHI_DKIM_DOMAIN:}
+    privateKeyBase64: ${BOSHI_DKIM_PRIVATE_KEY_BASE64:}
 
   retention:
     messageBodyDays: ${BOSHI_RETENTION_MESSAGE_BODY_DAYS:14}
