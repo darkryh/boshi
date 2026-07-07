@@ -2,13 +2,34 @@ package com.ead.boshi.application.usecases
 
 data class SubmitEmailCommand(
     val from: String,
+    val fromName: String? = null,
     val to: List<String>,
+    val toMailboxes: List<MailboxCommand> = emptyList(),
+    val cc: List<MailboxCommand> = emptyList(),
+    val bcc: List<MailboxCommand> = emptyList(),
+    val replyTo: List<MailboxCommand> = emptyList(),
     val subject: String,
-    val html: String,
+    val html: String? = null,
     val text: String? = null,
+    val headers: Map<String, String> = emptyMap(),
+    val attachments: List<AttachmentCommand> = emptyList(),
+    val idempotencyKey: String? = null,
     val tagsJson: String? = null,
     val metadataJson: String? = null,
     val sourceIp: String
+)
+
+data class MailboxCommand(
+    val email: String,
+    val name: String? = null
+)
+
+data class AttachmentCommand(
+    val filename: String,
+    val contentType: String,
+    val contentBase64: String,
+    val contentId: String? = null,
+    val inline: Boolean = false
 )
 
 data class SubmitEmailResult(

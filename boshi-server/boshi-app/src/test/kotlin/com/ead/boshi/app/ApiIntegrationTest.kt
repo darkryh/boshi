@@ -30,6 +30,7 @@ class ApiIntegrationTest {
                 "boshi.auth.apiKey" to "test-api-key",
                 "authentication.api-key" to "test-api-key",
                 "boshi.smtp.direct.port" to 25,
+                "boshi.smtp.server.port" to 0,  // ephemeral: tests must not bind the real SMTP port
                 "boshi.delivery.maxAttempts" to 3
             ))
         }
@@ -43,8 +44,8 @@ class ApiIntegrationTest {
             setBody(
                 """
                 {
-                  "from": "sender@example.com",
-                  "to": ["recipient@example.com"],
+                  "from": {"email": "sender@example.com", "name": "Sender"},
+                  "toMailboxes": [{"email": "recipient@example.com", "name": "Recipient"}],
                   "subject": "Hello",
                   "html": "<p>Hello</p>",
                   "metadata": {"source": "test"}
@@ -87,6 +88,7 @@ class ApiIntegrationTest {
             scan("com.ead.boshi")
             config("boshi.auth.apiKey", "test-api-key")
             config("authentication.api-key", "test-api-key")
+            config("boshi.smtp.server.port", 0)  // ephemeral: tests must not bind the real SMTP port
         }
     ) {
         val health = client.get("/health")
