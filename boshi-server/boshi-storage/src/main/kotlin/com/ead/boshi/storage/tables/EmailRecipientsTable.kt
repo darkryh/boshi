@@ -6,7 +6,8 @@ import io.github.darkryh.katalyst.core.persistence.mapping
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 
 object EmailRecipientsTable : LongIdTable(DatabaseSchemas.mailTable("email_recipients")), Table<Long, EmailRecipientRecord> {
-    val recipientId = varchar("recipient_id", 255).nullable().uniqueIndex()
+    val projectId = varchar("project_id", 128).index()
+    val recipientId = varchar("recipient_id", 255).nullable()
     val messageId = varchar("message_id", 255).index()
     val recipientEmail = varchar("recipient_email", 255).index()
     val recipientName = varchar("recipient_name", 255).nullable()
@@ -26,13 +27,17 @@ object EmailRecipientsTable : LongIdTable(DatabaseSchemas.mailTable("email_recip
     val updatedAtMillis = long("updated_at_millis").index()
 
     init {
-        index(false, messageId, recipientEmail)
-        index(false, status, nextAttemptAtMillis)
-        index(false, status, leaseExpiresAtMillis)
+        uniqueIndex(projectId, recipientId)
+        index(false, projectId, messageId)
+        index(false, projectId, messageId, recipientEmail)
+        index(false, projectId, status, nextAttemptAtMillis)
+        index(false, projectId, status, leaseExpiresAtMillis)
+        index(false, projectId, recipientEmail)
     }
 
     override val mapping = mapping<Long, EmailRecipientRecord> {
         generatedId(id, EmailRecipientRecord::id)
+        field(projectId, EmailRecipientRecord::projectId)
         field(recipientId, EmailRecipientRecord::recipientId)
         field(messageId, EmailRecipientRecord::messageId)
         field(recipientEmail, EmailRecipientRecord::recipientEmail)
@@ -55,6 +60,7 @@ object EmailRecipientsTable : LongIdTable(DatabaseSchemas.mailTable("email_recip
         construct {
             EmailRecipientRecord(
                 id = this[id],
+                projectId = this[projectId],
                 recipientId = this[recipientId],
                 messageId = this[messageId],
                 recipientEmail = this[recipientEmail],

@@ -8,6 +8,14 @@ class MessageNotFoundException(messageId: String) : BoshiDomainException("Messag
 
 class MessageIdRequiredException : BoshiDomainException("Message ID is required")
 
+class UnauthorizedApiKeyException : BoshiDomainException("Invalid or missing API key")
+
+class UnauthorizedAdminApiKeyException : BoshiDomainException("Invalid or missing admin API key")
+
+class SenderDomainNotVerifiedException(domain: String) : BoshiDomainException(
+    "Sender domain is not verified: $domain"
+)
+
 class RecipientNotFoundException(id: Long) : BoshiDomainException("Recipient not found: $id")
 
 class DeliveryConfigurationException(message: String) : BoshiDomainException(message)

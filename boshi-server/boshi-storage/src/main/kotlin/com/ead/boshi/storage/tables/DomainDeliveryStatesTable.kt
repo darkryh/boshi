@@ -8,7 +8,8 @@ import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 object DomainDeliveryStatesTable : LongIdTable(
     DatabaseSchemas.mailTable("domain_delivery_states")
 ), Table<Long, DomainDeliveryStateRecord> {
-    val domain = varchar("domain", 255).uniqueIndex()
+    val projectId = varchar("project_id", 128).index()
+    val domain = varchar("domain", 255).index()
     val status = varchar("status", 64).index()
     val consecutiveTemporaryFailures = integer("consecutive_temporary_failures")
     val consecutivePermanentFailures = integer("consecutive_permanent_failures")
@@ -17,8 +18,13 @@ object DomainDeliveryStatesTable : LongIdTable(
     val pausedUntilMillis = long("paused_until_millis").nullable().index()
     val updatedAtMillis = long("updated_at_millis").index()
 
+    init {
+        uniqueIndex(projectId, domain)
+    }
+
     override val mapping = mapping<Long, DomainDeliveryStateRecord> {
         generatedId(id, DomainDeliveryStateRecord::id)
+        field(projectId, DomainDeliveryStateRecord::projectId)
         field(domain, DomainDeliveryStateRecord::domain)
         field(status, DomainDeliveryStateRecord::status)
         field(consecutiveTemporaryFailures, DomainDeliveryStateRecord::consecutiveTemporaryFailures)
@@ -31,6 +37,7 @@ object DomainDeliveryStatesTable : LongIdTable(
         construct {
             DomainDeliveryStateRecord(
                 id = this[id],
+                projectId = this[projectId],
                 domain = this[domain],
                 status = this[status],
                 consecutiveTemporaryFailures = this[consecutiveTemporaryFailures],

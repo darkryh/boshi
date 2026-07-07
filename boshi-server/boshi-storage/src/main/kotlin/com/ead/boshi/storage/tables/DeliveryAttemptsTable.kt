@@ -6,6 +6,7 @@ import io.github.darkryh.katalyst.core.persistence.mapping
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 
 object DeliveryAttemptsTable : LongIdTable(DatabaseSchemas.mailTable("delivery_attempts")), Table<Long, DeliveryAttemptRecord> {
+    val projectId = varchar("project_id", 128).index()
     val messageId = varchar("message_id", 255).index()
     val recipientId = long("recipient_id").index()
     val attemptNumber = integer("attempt_number")
@@ -22,6 +23,7 @@ object DeliveryAttemptsTable : LongIdTable(DatabaseSchemas.mailTable("delivery_a
 
     override val mapping = mapping<Long, DeliveryAttemptRecord> {
         generatedId(id, DeliveryAttemptRecord::id)
+        field(projectId, DeliveryAttemptRecord::projectId)
         field(messageId, DeliveryAttemptRecord::messageId)
         field(recipientId, DeliveryAttemptRecord::recipientId)
         field(attemptNumber, DeliveryAttemptRecord::attemptNumber)
@@ -39,6 +41,7 @@ object DeliveryAttemptsTable : LongIdTable(DatabaseSchemas.mailTable("delivery_a
         construct {
             DeliveryAttemptRecord(
                 id = this[id],
+                projectId = this[projectId],
                 messageId = this[messageId],
                 recipientId = this[recipientId],
                 attemptNumber = this[attemptNumber],

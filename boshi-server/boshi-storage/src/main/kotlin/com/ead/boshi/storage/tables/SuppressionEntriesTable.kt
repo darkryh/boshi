@@ -6,6 +6,7 @@ import io.github.darkryh.katalyst.core.persistence.mapping
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 
 object SuppressionEntriesTable : LongIdTable(DatabaseSchemas.mailTable("suppression_entries")), Table<Long, SuppressionEntryRecord> {
+    val projectId = varchar("project_id", 128).index()
     val email = varchar("email", 255).index()
     val reason = varchar("reason", 64)
     val sourceName = varchar("source", 255)
@@ -13,11 +14,12 @@ object SuppressionEntriesTable : LongIdTable(DatabaseSchemas.mailTable("suppress
     val expiresAtMillis = long("expires_at_millis").nullable().index()
 
     init {
-        index(false, email, expiresAtMillis)
+        index(false, projectId, email, expiresAtMillis)
     }
 
     override val mapping = mapping<Long, SuppressionEntryRecord> {
         generatedId(id, SuppressionEntryRecord::id)
+        field(projectId, SuppressionEntryRecord::projectId)
         field(email, SuppressionEntryRecord::email)
         field(reason, SuppressionEntryRecord::reason)
         field(sourceName, SuppressionEntryRecord::source)
@@ -27,6 +29,7 @@ object SuppressionEntriesTable : LongIdTable(DatabaseSchemas.mailTable("suppress
         construct {
             SuppressionEntryRecord(
                 id = this[id],
+                projectId = this[projectId],
                 email = this[email],
                 reason = this[reason],
                 source = this[sourceName],

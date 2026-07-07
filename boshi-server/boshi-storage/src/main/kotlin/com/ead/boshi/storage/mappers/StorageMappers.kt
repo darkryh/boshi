@@ -11,25 +11,40 @@ import com.ead.boshi.domain.EmailAddress
 import com.ead.boshi.domain.EmailContent
 import com.ead.boshi.domain.EmailMessage
 import com.ead.boshi.domain.EmailRecipient
+import com.ead.boshi.domain.EmailTemplate
+import com.ead.boshi.domain.EmailTemplateVersion
 import com.ead.boshi.domain.Mailbox
 import com.ead.boshi.domain.MessagePriority
 import com.ead.boshi.domain.MessageId
 import com.ead.boshi.domain.MxRecord
+import com.ead.boshi.domain.Project
+import com.ead.boshi.domain.ProjectApiKey
+import com.ead.boshi.domain.ProjectStatus
 import com.ead.boshi.domain.RecipientKind
+import com.ead.boshi.domain.SenderIdentity
+import com.ead.boshi.domain.SenderIdentityStatus
 import com.ead.boshi.domain.SuppressionEntry
 import com.ead.boshi.domain.SuppressionReason
+import com.ead.boshi.domain.ApiKeyStatus
 import com.ead.boshi.storage.records.DeliveryAttemptRecord
 import com.ead.boshi.storage.records.DomainDeliveryStateRecord
 import com.ead.boshi.storage.records.EmailMessageRecord
 import com.ead.boshi.storage.records.EmailRecipientRecord
+import com.ead.boshi.storage.records.EmailTemplateRecord
+import com.ead.boshi.storage.records.EmailTemplateVersionRecord
 import com.ead.boshi.storage.records.MxRecordRecord
+import com.ead.boshi.storage.records.ProjectApiKeyRecord
+import com.ead.boshi.storage.records.ProjectRecord
+import com.ead.boshi.storage.records.SenderIdentityRecord
 import com.ead.boshi.storage.records.SuppressionEntryRecord
+import com.ead.boshi.domain.TemplateVersionStatus
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 fun EmailMessage.toRecord(): EmailMessageRecord = EmailMessageRecord(
     id = id,
+    projectId = projectId,
     messageId = messageId.value,
     senderEmail = sender.value,
     senderName = senderName,
@@ -39,6 +54,8 @@ fun EmailMessage.toRecord(): EmailMessageRecord = EmailMessageRecord(
     idempotencyHash = idempotencyHash,
     priority = priority.name,
     scheduledAtMillis = scheduledAtMillis,
+    templateKey = templateKey,
+    templateVersion = templateVersion,
     subject = content.subject,
     htmlBody = content.htmlBody,
     textBody = content.textBody,
@@ -56,6 +73,7 @@ fun EmailMessage.toRecord(): EmailMessageRecord = EmailMessageRecord(
 
 fun EmailMessageRecord.toDomain(): EmailMessage = EmailMessage(
     id = id,
+    projectId = projectId,
     messageId = MessageId(messageId),
     sender = EmailAddress.parse(senderEmail),
     content = EmailContent(
@@ -78,12 +96,15 @@ fun EmailMessageRecord.toDomain(): EmailMessage = EmailMessage(
     idempotencyHash = idempotencyHash,
     priority = MessagePriority.valueOf(priority),
     scheduledAtMillis = scheduledAtMillis,
+    templateKey = templateKey,
+    templateVersion = templateVersion,
     tagsJson = tagsJson,
     metadataJson = metadataJson
 )
 
 fun EmailRecipient.toRecord(): EmailRecipientRecord = EmailRecipientRecord(
     id = id,
+    projectId = projectId,
     recipientId = recipientId,
     messageId = messageId.value,
     recipientEmail = recipient.value,
@@ -106,6 +127,7 @@ fun EmailRecipient.toRecord(): EmailRecipientRecord = EmailRecipientRecord(
 
 fun EmailRecipientRecord.toDomain(): EmailRecipient = EmailRecipient(
     id = id,
+    projectId = projectId,
     recipientId = recipientId,
     messageId = MessageId(messageId),
     recipient = EmailAddress.parse(recipientEmail),
@@ -128,6 +150,7 @@ fun EmailRecipientRecord.toDomain(): EmailRecipient = EmailRecipient(
 
 fun DeliveryAttempt.toRecord(): DeliveryAttemptRecord = DeliveryAttemptRecord(
     id = id,
+    projectId = projectId,
     messageId = messageId.value,
     recipientId = recipientId,
     attemptNumber = attemptNumber,
@@ -145,6 +168,7 @@ fun DeliveryAttempt.toRecord(): DeliveryAttemptRecord = DeliveryAttemptRecord(
 
 fun DeliveryAttemptRecord.toDomain(): DeliveryAttempt = DeliveryAttempt(
     id = id,
+    projectId = projectId,
     messageId = MessageId(messageId),
     recipientId = recipientId,
     attemptNumber = attemptNumber,
@@ -184,6 +208,7 @@ fun MxRecordRecord.toDomain(): MxRecord = MxRecord(
 
 fun SuppressionEntry.toRecord(): SuppressionEntryRecord = SuppressionEntryRecord(
     id = id,
+    projectId = projectId,
     email = email.value,
     reason = reason.name,
     source = source,
@@ -193,6 +218,7 @@ fun SuppressionEntry.toRecord(): SuppressionEntryRecord = SuppressionEntryRecord
 
 fun SuppressionEntryRecord.toDomain(): SuppressionEntry = SuppressionEntry(
     id = id,
+    projectId = projectId,
     email = EmailAddress.parse(email),
     reason = SuppressionReason.valueOf(reason),
     source = source,
@@ -202,6 +228,7 @@ fun SuppressionEntryRecord.toDomain(): SuppressionEntry = SuppressionEntry(
 
 fun DomainDeliveryState.toRecord(): DomainDeliveryStateRecord = DomainDeliveryStateRecord(
     id = id,
+    projectId = projectId,
     domain = domain.lowercase(),
     status = status.name,
     consecutiveTemporaryFailures = consecutiveTemporaryFailures,
@@ -214,6 +241,7 @@ fun DomainDeliveryState.toRecord(): DomainDeliveryStateRecord = DomainDeliverySt
 
 fun DomainDeliveryStateRecord.toDomain(): DomainDeliveryState = DomainDeliveryState(
     id = id,
+    projectId = projectId,
     domain = domain,
     status = DomainDeliveryStatus.valueOf(status),
     consecutiveTemporaryFailures = consecutiveTemporaryFailures,
@@ -222,6 +250,122 @@ fun DomainDeliveryStateRecord.toDomain(): DomainDeliveryState = DomainDeliverySt
     lastFailureAtMillis = lastFailureAtMillis,
     pausedUntilMillis = pausedUntilMillis,
     updatedAtMillis = updatedAtMillis
+)
+
+fun Project.toRecord(): ProjectRecord = ProjectRecord(
+    id = id,
+    projectId = projectId,
+    projectKey = projectKey,
+    name = name,
+    status = status.name,
+    createdAtMillis = createdAtMillis,
+    updatedAtMillis = updatedAtMillis
+)
+
+fun ProjectRecord.toDomain(): Project = Project(
+    id = id,
+    projectId = projectId,
+    projectKey = projectKey,
+    name = name,
+    status = ProjectStatus.valueOf(status),
+    createdAtMillis = createdAtMillis,
+    updatedAtMillis = updatedAtMillis
+)
+
+fun ProjectApiKey.toRecord(): ProjectApiKeyRecord = ProjectApiKeyRecord(
+    id = id,
+    projectId = projectId,
+    keyPrefix = keyPrefix,
+    keyHash = keyHash,
+    name = name,
+    status = status.name,
+    createdAtMillis = createdAtMillis,
+    lastUsedAtMillis = lastUsedAtMillis,
+    revokedAtMillis = revokedAtMillis
+)
+
+fun ProjectApiKeyRecord.toDomain(): ProjectApiKey = ProjectApiKey(
+    id = id,
+    projectId = projectId,
+    keyPrefix = keyPrefix,
+    keyHash = keyHash,
+    name = name,
+    status = ApiKeyStatus.valueOf(status),
+    createdAtMillis = createdAtMillis,
+    lastUsedAtMillis = lastUsedAtMillis,
+    revokedAtMillis = revokedAtMillis
+)
+
+fun SenderIdentity.toRecord(): SenderIdentityRecord = SenderIdentityRecord(
+    id = id,
+    projectId = projectId,
+    email = email?.value,
+    domain = domain.lowercase(),
+    displayName = displayName,
+    status = status.name,
+    createdAtMillis = createdAtMillis,
+    updatedAtMillis = updatedAtMillis
+)
+
+fun SenderIdentityRecord.toDomain(): SenderIdentity = SenderIdentity(
+    id = id,
+    projectId = projectId,
+    email = email?.let(EmailAddress::parse),
+    domain = domain,
+    displayName = displayName,
+    status = SenderIdentityStatus.valueOf(status),
+    createdAtMillis = createdAtMillis,
+    updatedAtMillis = updatedAtMillis
+)
+
+fun EmailTemplate.toRecord(): EmailTemplateRecord = EmailTemplateRecord(
+    id = id,
+    projectId = projectId,
+    templateKey = templateKey,
+    name = name,
+    description = description,
+    createdAtMillis = createdAtMillis,
+    updatedAtMillis = updatedAtMillis
+)
+
+fun EmailTemplateRecord.toDomain(): EmailTemplate = EmailTemplate(
+    id = id,
+    projectId = projectId,
+    templateKey = templateKey,
+    name = name,
+    description = description,
+    createdAtMillis = createdAtMillis,
+    updatedAtMillis = updatedAtMillis
+)
+
+fun EmailTemplateVersion.toRecord(): EmailTemplateVersionRecord = EmailTemplateVersionRecord(
+    id = id,
+    projectId = projectId,
+    templateId = templateId,
+    templateKey = templateKey,
+    version = version,
+    status = status.name,
+    subjectTemplate = subjectTemplate,
+    htmlTemplate = htmlTemplate,
+    textTemplate = textTemplate,
+    requiredVariablesJson = requiredVariablesJson,
+    createdAtMillis = createdAtMillis,
+    activatedAtMillis = activatedAtMillis
+)
+
+fun EmailTemplateVersionRecord.toDomain(): EmailTemplateVersion = EmailTemplateVersion(
+    id = id,
+    projectId = projectId,
+    templateId = templateId,
+    templateKey = templateKey,
+    version = version,
+    status = TemplateVersionStatus.valueOf(status),
+    subjectTemplate = subjectTemplate,
+    htmlTemplate = htmlTemplate,
+    textTemplate = textTemplate,
+    requiredVariablesJson = requiredVariablesJson,
+    createdAtMillis = createdAtMillis,
+    activatedAtMillis = activatedAtMillis
 )
 
 private fun List<Mailbox>.encodeMailboxes(): String? =

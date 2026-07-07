@@ -2,6 +2,7 @@ package com.ead.boshi.domain
 
 data class EmailMessage(
     val id: Long? = null,
+    val projectId: String = "default",
     val messageId: MessageId,
     val sender: EmailAddress,
     val content: EmailContent,
@@ -16,12 +17,19 @@ data class EmailMessage(
     val idempotencyHash: String? = null,
     val priority: MessagePriority = MessagePriority.Normal,
     val scheduledAtMillis: Long? = null,
+    val templateKey: String? = null,
+    val templateVersion: Int? = null,
     val tagsJson: String? = null,
     val metadataJson: String? = null
-)
+) {
+    init {
+        require(projectId.isNotBlank()) { "Project ID cannot be blank" }
+    }
+}
 
 data class EmailRecipient(
     val id: Long? = null,
+    val projectId: String = "default",
     val recipientId: String? = null,
     val messageId: MessageId,
     val recipient: EmailAddress,
@@ -40,11 +48,16 @@ data class EmailRecipient(
     val deliveredAtMillis: Long? = null,
     val createdAtMillis: Long,
     val updatedAtMillis: Long
-)
+) {
+    init {
+        require(projectId.isNotBlank()) { "Project ID cannot be blank" }
+    }
+}
 
 data class DeliveryAttempt(
     val id: Long? = null,
     val attemptId: String? = null,
+    val projectId: String = "default",
     val messageId: MessageId,
     val recipientId: Long,
     val attemptNumber: Int,
@@ -61,7 +74,11 @@ data class DeliveryAttempt(
     val enhancedStatusCode: String? = null,
     val failureKind: DeliveryFailureKind? = null,
     val resultStatus: DeliveryStatus
-)
+) {
+    init {
+        require(projectId.isNotBlank()) { "Project ID cannot be blank" }
+    }
+}
 
 data class MxRecord(
     val id: Long? = null,
@@ -76,17 +93,23 @@ data class MxRecord(
 
 data class SuppressionEntry(
     val id: Long? = null,
+    val projectId: String = "default",
     val email: EmailAddress,
     val reason: SuppressionReason,
     val source: String,
     val createdAtMillis: Long,
     val expiresAtMillis: Long? = null
 ) {
+    init {
+        require(projectId.isNotBlank()) { "Project ID cannot be blank" }
+    }
+
     fun isActive(nowMillis: Long): Boolean = expiresAtMillis == null || expiresAtMillis > nowMillis
 }
 
 data class DomainDeliveryState(
     val id: Long? = null,
+    val projectId: String = "default",
     val domain: String,
     val status: DomainDeliveryStatus = DomainDeliveryStatus.Active,
     val consecutiveTemporaryFailures: Int = 0,
@@ -96,6 +119,10 @@ data class DomainDeliveryState(
     val pausedUntilMillis: Long? = null,
     val updatedAtMillis: Long
 ) {
+    init {
+        require(projectId.isNotBlank()) { "Project ID cannot be blank" }
+    }
+
     fun isPaused(nowMillis: Long): Boolean =
         status == DomainDeliveryStatus.Paused && pausedUntilMillis != null && pausedUntilMillis > nowMillis
 }
