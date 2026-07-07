@@ -31,7 +31,8 @@ data class RetryPolicy(
             DeliveryFailureKind.PermanentSmtpFailure,
             DeliveryFailureKind.PolicyRejected,
             DeliveryFailureKind.InvalidRecipient,
-            DeliveryFailureKind.AuthenticationFailure
+            DeliveryFailureKind.AuthenticationFailure,
+            DeliveryFailureKind.Suppressed
         )
     }
 }

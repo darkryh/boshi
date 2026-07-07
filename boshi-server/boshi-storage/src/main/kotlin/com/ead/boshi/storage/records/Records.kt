@@ -6,9 +6,19 @@ data class EmailMessageRecord(
     override val id: Long? = null,
     val messageId: String,
     val senderEmail: String,
+    val senderName: String? = null,
+    val envelopeFrom: String,
+    val bounceAddress: String? = null,
+    val idempotencyKey: String? = null,
+    val idempotencyHash: String? = null,
+    val priority: String,
+    val scheduledAtMillis: Long? = null,
     val subject: String,
     val htmlBody: String,
     val textBody: String? = null,
+    val replyToJson: String? = null,
+    val customHeadersJson: String? = null,
+    val attachmentsJson: String? = null,
     val contentHash: String,
     val contentSizeBytes: Long,
     val submittedAtMillis: Long,
@@ -20,11 +30,19 @@ data class EmailMessageRecord(
 
 data class EmailRecipientRecord(
     override val id: Long? = null,
+    val recipientId: String? = null,
     val messageId: String,
     val recipientEmail: String,
+    val recipientName: String? = null,
+    val recipientKind: String,
     val status: String,
     val nextAttemptAtMillis: Long? = null,
+    val leaseOwner: String? = null,
+    val leaseExpiresAtMillis: Long? = null,
     val attemptCount: Int,
+    val lastSmtpReplyCode: Int? = null,
+    val lastSmtpReplyText: String? = null,
+    val lastEnhancedStatusCode: String? = null,
     val lastErrorKind: String? = null,
     val lastErrorMessage: String? = null,
     val deliveredAtMillis: Long? = null,
@@ -58,4 +76,25 @@ data class MxRecordRecord(
     val expiresAtMillis: Long,
     val failedAttempts: Int = 0,
     val lastFailedAtMillis: Long? = null
+) : Identifiable<Long>
+
+data class SuppressionEntryRecord(
+    override val id: Long? = null,
+    val email: String,
+    val reason: String,
+    val source: String,
+    val createdAtMillis: Long,
+    val expiresAtMillis: Long? = null
+) : Identifiable<Long>
+
+data class DomainDeliveryStateRecord(
+    override val id: Long? = null,
+    val domain: String,
+    val status: String,
+    val consecutiveTemporaryFailures: Int,
+    val consecutivePermanentFailures: Int,
+    val lastSuccessAtMillis: Long? = null,
+    val lastFailureAtMillis: Long? = null,
+    val pausedUntilMillis: Long? = null,
+    val updatedAtMillis: Long
 ) : Identifiable<Long>

@@ -9,5 +9,7 @@ enum class DeliveryFailureKind {
     PolicyRejected,
     InvalidRecipient,
     AuthenticationFailure,
+    Suppressed,
+    DomainThrottled,
     Unknown
 }

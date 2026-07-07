@@ -27,6 +27,9 @@ class SmtpServerRuntime(
     val boundPort: Int
         get() = socket?.localPort ?: 0
 
+    val isRunning: Boolean
+        get() = running
+
     fun start() {
         check(!running) { "SMTP server is already running" }
         val serverSocket = ServerSocket()
