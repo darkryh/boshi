@@ -1,19 +1,32 @@
 package com.ead.boshi.storage
 
 import com.ead.boshi.application.ports.DeliveryAttemptRepository
+import com.ead.boshi.application.ports.DomainDeliveryStateRepository
 import com.ead.boshi.application.ports.EmailMessageRepository
 import com.ead.boshi.application.ports.EmailRecipientRepository
 import com.ead.boshi.application.ports.MxRecordRepository
+import com.ead.boshi.application.ports.SuppressionRepository
 import com.ead.boshi.domain.DeliveryAttempt
 import com.ead.boshi.domain.DeliveryFailureKind
 import com.ead.boshi.domain.DeliveryMode
 import com.ead.boshi.domain.DeliveryStatus
+import com.ead.boshi.domain.DomainDeliveryState
+import com.ead.boshi.domain.DomainDeliveryStatus
 import com.ead.boshi.domain.EmailAddress
 import com.ead.boshi.domain.EmailContent
 import com.ead.boshi.domain.EmailMessage
 import com.ead.boshi.domain.EmailRecipient
 import com.ead.boshi.domain.MessageId
 import com.ead.boshi.domain.MxRecord
+import com.ead.boshi.domain.SuppressionEntry
+import com.ead.boshi.domain.SuppressionReason
+import com.ead.boshi.storage.tables.DatabaseSchemas
+import com.ead.boshi.storage.tables.DeliveryAttemptsTable
+import com.ead.boshi.storage.tables.DomainDeliveryStatesTable
+import com.ead.boshi.storage.tables.EmailMessagesTable
+import com.ead.boshi.storage.tables.EmailRecipientsTable
+import com.ead.boshi.storage.tables.MxRecordsTable
+import com.ead.boshi.storage.tables.SuppressionEntriesTable
 import io.github.darkryh.katalyst.config.DatabaseConfig
 import io.github.darkryh.katalyst.testing.core.KatalystTestEnvironment
 import io.github.darkryh.katalyst.testing.core.katalystTestEnvironment
@@ -33,6 +46,8 @@ class StorageRepositoryTest {
     private lateinit var recipients: EmailRecipientRepository
     private lateinit var attempts: DeliveryAttemptRepository
     private lateinit var mxRecords: MxRecordRepository
+    private lateinit var suppressions: SuppressionRepository
+    private lateinit var domainStates: DomainDeliveryStateRepository
 
     @BeforeEach
     fun setUp() {
@@ -45,11 +60,38 @@ class StorageRepositoryTest {
         recipients = env.get()
         attempts = env.get()
         mxRecords = env.get()
+        suppressions = env.get()
+        domainStates = env.get()
     }
 
     @AfterEach
     fun tearDown() {
         env.close()
+    }
+
+    @Test
+    fun `mail storage tables are owned by the service mail schema`() {
+        val tables = listOf(
+            EmailMessagesTable,
+            EmailRecipientsTable,
+            DeliveryAttemptsTable,
+            MxRecordsTable,
+            DomainDeliveryStatesTable,
+            SuppressionEntriesTable
+        )
+
+        assertEquals(tables.size, tables.count { it.schemaName == DatabaseSchemas.Mail })
+        assertEquals(
+            listOf(
+                "service_mail.email_messages",
+                "service_mail.email_recipients",
+                "service_mail.delivery_attempts",
+                "service_mail.mx_records",
+                "service_mail.domain_delivery_states",
+                "service_mail.suppression_entries"
+            ),
+            tables.map { it.tableName }
+        )
     }
 
     @Test
@@ -85,6 +127,42 @@ class StorageRepositoryTest {
     }
 
     @Test
+    fun `claim queued due leases recipients once`() = runBlocking {
+        tx.transaction {
+            messages.save(sampleMessage())
+            recipients.save(sampleRecipient(id = null, email = "due@example.com", status = DeliveryStatus.Queued, nextAttempt = 1_000L))
+
+            val claimed = recipients.claimQueuedDue(2_000L, 10, "worker-1", 30_000L)
+            val duplicate = recipients.claimQueuedDue(2_000L, 10, "worker-2", 30_000L)
+
+            assertEquals(1, claimed.size)
+            assertEquals(0, duplicate.size)
+            assertEquals(DeliveryStatus.Delivering, claimed.single().status)
+            assertEquals("worker-1", claimed.single().leaseOwner)
+            assertEquals(32_000L, claimed.single().leaseExpiresAtMillis)
+        }
+    }
+
+    @Test
+    fun `release expired leases requeues delivering recipients`() = runBlocking {
+        tx.transaction {
+            messages.save(sampleMessage())
+            recipients.save(
+                sampleRecipient(id = null, status = DeliveryStatus.Delivering, nextAttempt = null).copy(
+                    leaseOwner = "worker-1",
+                    leaseExpiresAtMillis = 1_000L
+                )
+            )
+
+            assertEquals(1, recipients.releaseExpiredLeases(2_000L))
+            val recipient = recipients.findByMessageId(MessageId("msg-1")).single()
+            assertEquals(DeliveryStatus.Queued, recipient.status)
+            assertEquals(2_000L, recipient.nextAttemptAtMillis)
+            assertEquals(null, recipient.leaseOwner)
+        }
+    }
+
+    @Test
     fun `mx cache returns valid sorted records and refresh is idempotent`() = runBlocking {
         tx.transaction {
             mxRecords.saveAll(listOf(
@@ -97,6 +175,49 @@ class StorageRepositoryTest {
                 MxRecord(domain = "example.com", host = "mx3.example.com", priority = 5, resolvedAtMillis = 2L, expiresAtMillis = 20_000L)
             ))
             assertEquals(listOf("mx3.example.com"), mxRecords.findValidByDomain("example.com", 3_000L).map { it.host })
+        }
+    }
+
+    @Test
+    fun `suppression and domain delivery state round trip`() = runBlocking {
+        tx.transaction {
+            suppressions.save(
+                SuppressionEntry(
+                    email = EmailAddress.parse("blocked@example.com"),
+                    reason = SuppressionReason.Bounce,
+                    source = "test",
+                    createdAtMillis = 1_000L,
+                    expiresAtMillis = 10_000L
+                )
+            )
+            assertEquals(
+                SuppressionReason.Bounce,
+                suppressions.findActiveByEmail(EmailAddress.parse("blocked@example.com"), 2_000L)?.reason
+            )
+            assertEquals(null, suppressions.findActiveByEmail(EmailAddress.parse("blocked@example.com"), 20_000L))
+
+            domainStates.save(
+                DomainDeliveryState(
+                    domain = "Example.com",
+                    status = DomainDeliveryStatus.Paused,
+                    consecutiveTemporaryFailures = 3,
+                    pausedUntilMillis = 60_000L,
+                    updatedAtMillis = 2_000L
+                )
+            )
+            val updated = domainStates.save(
+                DomainDeliveryState(
+                    domain = "example.com",
+                    status = DomainDeliveryStatus.Active,
+                    consecutiveTemporaryFailures = 0,
+                    lastSuccessAtMillis = 70_000L,
+                    updatedAtMillis = 70_000L
+                )
+            )
+
+            assertEquals(updated.id, domainStates.findByDomain("EXAMPLE.COM")?.id)
+            assertEquals(DomainDeliveryStatus.Active, domainStates.findByDomain("example.com")?.status)
+            assertEquals(1, domainStates.findByDomain("example.com")?.id)
         }
     }
 

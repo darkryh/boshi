@@ -5,7 +5,7 @@ import io.github.darkryh.katalyst.core.persistence.Table
 import io.github.darkryh.katalyst.core.persistence.mapping
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 
-object DeliveryAttemptsTable : LongIdTable("delivery_attempts"), Table<Long, DeliveryAttemptRecord> {
+object DeliveryAttemptsTable : LongIdTable(DatabaseSchemas.mailTable("delivery_attempts")), Table<Long, DeliveryAttemptRecord> {
     val messageId = varchar("message_id", 255).index()
     val recipientId = long("recipient_id").index()
     val attemptNumber = integer("attempt_number")

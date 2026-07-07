@@ -11,6 +11,9 @@ interface EmailRecipientRepository {
     fun findByMessageIds(messageIds: List<MessageId>): List<EmailRecipient>
     fun findQueuedDue(nowMillis: Long, limit: Int): List<EmailRecipient>
     fun findRetryDue(nowMillis: Long, limit: Int): List<EmailRecipient>
+    fun claimQueuedDue(nowMillis: Long, limit: Int, owner: String, leaseMillis: Long): List<EmailRecipient>
+    fun claimRetryDue(nowMillis: Long, limit: Int, owner: String, leaseMillis: Long): List<EmailRecipient>
+    fun releaseExpiredLeases(nowMillis: Long): Int
     fun countByStatus(status: DeliveryStatus): Long
     fun deletePermanentlyFailedBefore(beforeMillis: Long): Long
 }

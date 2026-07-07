@@ -5,7 +5,7 @@ import io.github.darkryh.katalyst.core.persistence.Table
 import io.github.darkryh.katalyst.core.persistence.mapping
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 
-object MxRecordsTable : LongIdTable("mx_records"), Table<Long, MxRecordRecord> {
+object MxRecordsTable : LongIdTable(DatabaseSchemas.mailTable("mx_records")), Table<Long, MxRecordRecord> {
     val domain = varchar("domain", 255).index()
     val host = varchar("host", 255)
     val priority = integer("priority")
