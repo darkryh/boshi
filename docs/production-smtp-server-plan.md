@@ -6,6 +6,8 @@ Boshi is a production-oriented email delivery backend built on Katalyst. The lon
 
 This project has no public release yet, so breaking changes are allowed. The architecture should therefore favor clean module boundaries over preserving the prototype layout.
 
+For the next production-hardening pass, including breaking API/schema changes, MIME correctness, DKIM, queue leases, throttling, and inbound SMTP safety, see [Boshi Production Email Hardening Plan](production-email-hardening-plan.md).
+
 ## Non-Goals
 
 - Do not build full user/session authentication. Boshi uses one configured bearer API key.
