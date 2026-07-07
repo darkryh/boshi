@@ -9,11 +9,15 @@ import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.nio.charset.StandardCharsets
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
-import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Base64
+import java.util.Locale
 import javax.net.ssl.SSLSocketFactory
 
 data class SmtpSendRequest(
@@ -27,7 +31,8 @@ data class SmtpSendRequest(
     val subject: String,
     val htmlBody: String,
     val textBody: String?,
-    val messageId: String
+    val messageId: String,
+    val mimeData: ByteArray? = null
 )
 
 data class SmtpSendResult(
@@ -141,17 +146,32 @@ class SmtpProtocolClient(
     }
 
     private fun writeMessage(writer: BufferedWriter, request: SmtpSendRequest) {
+        request.mimeData?.let {
+            writeDotStuffed(writer, String(it, StandardCharsets.UTF_8))
+            writer.flush()
+            return
+        }
+
         writer.write("From: <${request.sender}>$CRLF")
         writer.write("To: <${request.recipient}>$CRLF")
         writer.write("Subject: ${request.subject}$CRLF")
         writer.write("Message-ID: <${request.messageId}>$CRLF")
-        writer.write("Date: ${Instant.now()}$CRLF")
+        writer.write("Date: ${RFC_5322_DATE.format(OffsetDateTime.now(ZoneOffset.UTC))}$CRLF")
+        writer.write("MIME-Version: 1.0$CRLF")
         writer.write("Content-Type: text/html; charset=UTF-8$CRLF")
         writer.write("Content-Transfer-Encoding: 8bit$CRLF")
         writer.write(CRLF)
-        writer.write(request.htmlBody.ifBlank { request.textBody.orEmpty() })
-        writer.write(CRLF)
+        writeDotStuffed(writer, request.htmlBody.ifBlank { request.textBody.orEmpty() })
         writer.flush()
+    }
+
+    private fun writeDotStuffed(writer: BufferedWriter, raw: String) {
+        val normalized = raw.replace("\r\n", "\n").replace('\r', '\n')
+        normalized.split('\n').forEach { line ->
+            if (line.startsWith(".")) writer.write(".")
+            writer.write(line)
+            writer.write(CRLF)
+        }
     }
 
     private fun failure(reply: SmtpReply, overrideKind: DeliveryFailureKind? = null): SmtpSendResult =
@@ -164,5 +184,10 @@ class SmtpProtocolClient(
 
     companion object {
         private const val CRLF = "\r\n"
+
+        // RFC 5322 date format ("Mon, 07 Jul 2026 01:33:00 +0000"); locale pinned so day/month
+        // names never follow the host locale.
+        private val RFC_5322_DATE: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss Z", Locale.ENGLISH)
     }
 }

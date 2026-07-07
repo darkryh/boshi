@@ -4,6 +4,10 @@ import com.ead.boshi.application.ports.DeliverEmailCommand
 import com.ead.boshi.application.ports.DeliveryTransportResult
 import com.ead.boshi.application.ports.MailTransport
 import com.ead.boshi.application.ports.MxResolver
+import com.ead.boshi.domain.Mailbox
+import com.ead.boshi.domain.RecipientKind
+import com.ead.boshi.mail.renderer.MailMessageRenderer
+import com.ead.boshi.mail.renderer.RenderEmailInput
 import com.ead.boshi.domain.DeliveryFailureKind
 import com.ead.boshi.domain.DeliveryMode
 import com.ead.boshi.smtp.transport.client.SmtpProtocolClient
@@ -16,11 +20,12 @@ import io.github.darkryh.katalyst.core.component.Component
 class SmtpMailTransport(
     private val smtpConfig: SmtpTransportConfig,
     private val smtpClient: SmtpProtocolClient,
-    private val mxResolver: MxResolver
+    private val mxResolver: MxResolver,
+    private val renderer: MailMessageRenderer
 ) : MailTransport, Component {
-    override fun deliver(command: DeliverEmailCommand): DeliveryTransportResult = deliverViaDirectMx(command)
+    override suspend fun deliver(command: DeliverEmailCommand): DeliveryTransportResult = deliverViaDirectMx(command)
 
-    private fun deliverViaDirectMx(command: DeliverEmailCommand): DeliveryTransportResult {
+    private suspend fun deliverViaDirectMx(command: DeliverEmailCommand): DeliveryTransportResult {
         val records = runCatching { mxResolver.resolve(command.recipient.recipient.domain) }
             .getOrElse {
                 return DeliveryTransportResult(
@@ -77,7 +82,25 @@ class SmtpMailTransport(
         subject = message.content.subject,
         htmlBody = message.content.htmlBody,
         textBody = message.content.textBody,
-        messageId = message.messageId.value
+        messageId = message.messageId.value,
+        mimeData = renderer.render(
+            RenderEmailInput(
+                envelopeFrom = message.envelopeFrom.value,
+                from = Mailbox(message.sender, message.senderName),
+                to = if (recipient.kind == RecipientKind.To) listOf(Mailbox(recipient.recipient, recipient.recipientName)) else emptyList(),
+                cc = if (recipient.kind == RecipientKind.Cc) listOf(Mailbox(recipient.recipient, recipient.recipientName)) else emptyList(),
+                bcc = if (recipient.kind == RecipientKind.Bcc) listOf(Mailbox(recipient.recipient, recipient.recipientName)) else emptyList(),
+                replyTo = message.content.replyTo,
+                subject = message.content.subject,
+                textBody = message.content.textBody,
+                htmlBody = message.content.htmlBody,
+                attachments = message.content.attachments,
+                customHeaders = message.content.customHeaders,
+                messageId = message.messageId.value,
+                messageIdDomain = smtpConfig.localHostname,
+                dateMillis = System.currentTimeMillis()
+            )
+        ).bytes
     )
 
     private fun SmtpSendResult.toTransportResult(
