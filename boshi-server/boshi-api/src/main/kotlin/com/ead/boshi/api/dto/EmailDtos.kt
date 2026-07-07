@@ -4,17 +4,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class SubmitEmailRequest(
-    val from: MailboxRequest? = null,
-    val fromEmail: String? = null,
-    val to: List<String> = emptyList(),
-    val toMailboxes: List<MailboxRequest> = emptyList(),
+    val from: MailboxRequest,
+    val to: List<MailboxRequest> = emptyList(),
     val cc: List<MailboxRequest> = emptyList(),
     val bcc: List<MailboxRequest> = emptyList(),
     val replyTo: List<MailboxRequest> = emptyList(),
-    val recipient: String? = null,
-    val subject: String,
-    val html: String? = null,
-    val text: String? = null,
+    val content: EmailContentRequest? = null,
+    val template: TemplateEmailRequest? = null,
     val headers: Map<String, String> = emptyMap(),
     val attachments: List<AttachmentRequest> = emptyList(),
     val idempotencyKey: String? = null,
@@ -26,6 +22,19 @@ data class SubmitEmailRequest(
 data class MailboxRequest(
     val email: String,
     val name: String? = null
+)
+
+@Serializable
+data class EmailContentRequest(
+    val subject: String,
+    val html: String? = null,
+    val text: String? = null
+)
+
+@Serializable
+data class TemplateEmailRequest(
+    val key: String,
+    val variables: Map<String, String> = emptyMap()
 )
 
 @Serializable
@@ -81,4 +90,69 @@ data class EmailStatsResponse(
     val deliveredRecipients: Long,
     val temporaryFailedRecipients: Long,
     val permanentFailedRecipients: Long
+)
+
+@Serializable
+data class CreateEmailTemplateRequest(
+    val key: String,
+    val name: String,
+    val description: String? = null,
+    val subject: String,
+    val html: String? = null,
+    val text: String? = null
+)
+
+@Serializable
+data class EmailTemplateResponse(
+    val key: String,
+    val version: Int,
+    val status: String
+)
+
+@Serializable
+data class CreateSenderIdentityRequest(
+    val email: String? = null,
+    val domain: String,
+    val displayName: String? = null
+)
+
+@Serializable
+data class SenderIdentityResponse(
+    val email: String? = null,
+    val domain: String,
+    val status: String
+)
+
+@Serializable
+data class ActivateSenderIdentityRequest(
+    val email: String? = null,
+    val domain: String,
+    val displayName: String? = null
+)
+
+@Serializable
+data class CreateProjectRequest(
+    val projectKey: String,
+    val name: String
+)
+
+@Serializable
+data class ProjectResponse(
+    val projectId: String,
+    val projectKey: String,
+    val name: String,
+    val status: String
+)
+
+@Serializable
+data class CreateProjectApiKeyRequest(
+    val name: String
+)
+
+@Serializable
+data class CreatedProjectApiKeyResponse(
+    val projectId: String,
+    val name: String,
+    val key: String,
+    val prefix: String
 )
