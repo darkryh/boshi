@@ -44,10 +44,30 @@ class EmailRecipientRepositoryImpl(
             .map(recordRepository::map)
             .map { it.toDomain() }
 
+    override fun findByProjectAndMessageId(projectId: String, messageId: MessageId): List<EmailRecipient> =
+        EmailRecipientsTable.selectAll()
+            .where {
+                (EmailRecipientsTable.projectId eq projectId) and
+                    (EmailRecipientsTable.messageId eq messageId.value)
+            }
+            .map(recordRepository::map)
+            .map { it.toDomain() }
+
     override fun findByMessageIds(messageIds: List<MessageId>): List<EmailRecipient> {
         if (messageIds.isEmpty()) return emptyList()
         return EmailRecipientsTable.selectAll()
             .where { EmailRecipientsTable.messageId inList messageIds.map { it.value } }
+            .map(recordRepository::map)
+            .map { it.toDomain() }
+    }
+
+    override fun findByProjectAndMessageIds(projectId: String, messageIds: List<MessageId>): List<EmailRecipient> {
+        if (messageIds.isEmpty()) return emptyList()
+        return EmailRecipientsTable.selectAll()
+            .where {
+                (EmailRecipientsTable.projectId eq projectId) and
+                    (EmailRecipientsTable.messageId inList messageIds.map { it.value })
+            }
             .map(recordRepository::map)
             .map { it.toDomain() }
     }
@@ -80,6 +100,14 @@ class EmailRecipientRepositoryImpl(
     override fun countByStatus(status: DeliveryStatus): Long =
         EmailRecipientsTable.selectAll()
             .where { EmailRecipientsTable.status eq status.name }
+            .count()
+
+    override fun countByProjectAndStatus(projectId: String, status: DeliveryStatus): Long =
+        EmailRecipientsTable.selectAll()
+            .where {
+                (EmailRecipientsTable.projectId eq projectId) and
+                    (EmailRecipientsTable.status eq status.name)
+            }
             .count()
 
     override fun deletePermanentlyFailedBefore(beforeMillis: Long): Long =

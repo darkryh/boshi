@@ -6,15 +6,18 @@ import io.github.darkryh.katalyst.core.persistence.mapping
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 
 object EmailMessagesTable : LongIdTable(DatabaseSchemas.mailTable("email_messages")), Table<Long, EmailMessageRecord> {
-    val messageId = varchar("message_id", 255).uniqueIndex()
+    val projectId = varchar("project_id", 128).index()
+    val messageId = varchar("message_id", 255).index()
     val senderEmail = varchar("sender_email", 255).index()
     val senderName = varchar("sender_name", 255).nullable()
     val envelopeFrom = varchar("envelope_from", 255)
     val bounceAddress = varchar("bounce_address", 255).nullable()
-    val idempotencyKey = varchar("idempotency_key", 255).nullable().uniqueIndex()
+    val idempotencyKey = varchar("idempotency_key", 255).nullable()
     val idempotencyHash = varchar("idempotency_hash", 64).nullable()
     val priority = varchar("priority", 32)
     val scheduledAtMillis = long("scheduled_at_millis").nullable().index()
+    val templateKey = varchar("template_key", 128).nullable()
+    val templateVersion = integer("template_version").nullable()
     val subject = varchar("subject", 500)
     val htmlBody = text("html_body")
     val textBody = text("text_body").nullable()
@@ -29,8 +32,17 @@ object EmailMessagesTable : LongIdTable(DatabaseSchemas.mailTable("email_message
     val tagsJson = text("tags_json").nullable()
     val metadataJson = text("metadata_json").nullable()
 
+    init {
+        uniqueIndex(projectId, messageId)
+        uniqueIndex(projectId, idempotencyKey)
+        index(false, projectId, submittedAtMillis)
+        index(false, projectId, scheduledAtMillis)
+        index(false, projectId, senderEmail)
+    }
+
     override val mapping = mapping<Long, EmailMessageRecord> {
         generatedId(id, EmailMessageRecord::id)
+        field(projectId, EmailMessageRecord::projectId)
         field(messageId, EmailMessageRecord::messageId)
         field(senderEmail, EmailMessageRecord::senderEmail)
         field(senderName, EmailMessageRecord::senderName)
@@ -40,6 +52,8 @@ object EmailMessagesTable : LongIdTable(DatabaseSchemas.mailTable("email_message
         field(idempotencyHash, EmailMessageRecord::idempotencyHash)
         field(priority, EmailMessageRecord::priority)
         field(scheduledAtMillis, EmailMessageRecord::scheduledAtMillis)
+        field(templateKey, EmailMessageRecord::templateKey)
+        field(templateVersion, EmailMessageRecord::templateVersion)
         field(subject, EmailMessageRecord::subject)
         field(htmlBody, EmailMessageRecord::htmlBody)
         field(textBody, EmailMessageRecord::textBody)
@@ -57,6 +71,7 @@ object EmailMessagesTable : LongIdTable(DatabaseSchemas.mailTable("email_message
         construct {
             EmailMessageRecord(
                 id = this[id],
+                projectId = this[projectId],
                 messageId = this[messageId],
                 senderEmail = this[senderEmail],
                 senderName = this[senderName],
@@ -66,6 +81,8 @@ object EmailMessagesTable : LongIdTable(DatabaseSchemas.mailTable("email_message
                 idempotencyHash = this[idempotencyHash],
                 priority = this[priority],
                 scheduledAtMillis = this[scheduledAtMillis],
+                templateKey = this[templateKey],
+                templateVersion = this[templateVersion],
                 subject = this[subject],
                 htmlBody = this[htmlBody],
                 textBody = this[textBody],
