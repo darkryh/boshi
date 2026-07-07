@@ -65,6 +65,22 @@ class SmtpProtocolClientTest {
         }
     }
 
+    @Test
+    fun `smtp data dot stuffs body lines that start with dot`() {
+        CapturingDataSmtpServer().use { server ->
+            val result = client().send(
+                request(server.port).copy(
+                    mimeData = "Subject: Dot\r\n\r\n.first\r\n.\r\nlast".toByteArray()
+                )
+            )
+
+            assertTrue(result.success)
+            assertTrue(server.dataLines.contains("..first"))
+            assertTrue(server.dataLines.contains(".."))
+            assertFalse(server.dataLines.contains(".first"))
+        }
+    }
+
     private fun client() = SmtpProtocolClient(SmtpTransportConfig(connectTimeoutSeconds = 2, readTimeoutSeconds = 2))
 
     private fun request(port: Int) = SmtpSendRequest(
@@ -80,6 +96,52 @@ class SmtpProtocolClientTest {
         textBody = null,
         messageId = "msg-1"
     )
+}
+
+private class CapturingDataSmtpServer : AutoCloseable {
+    private val socket = ServerSocket(0)
+    val port: Int = socket.localPort
+    val dataLines = mutableListOf<String>()
+    private val worker = thread(start = true) {
+        socket.accept().use { client ->
+            val reader = BufferedReader(InputStreamReader(client.getInputStream()))
+            val writer = BufferedWriter(OutputStreamWriter(client.getOutputStream()))
+            writer.write("220 fake smtp\r\n")
+            writer.flush()
+
+            while (true) {
+                val line = reader.readLine() ?: break
+                when {
+                    line.startsWith("EHLO") -> writer.reply("250 OK")
+                    line.startsWith("MAIL FROM") -> writer.reply("250 OK")
+                    line.startsWith("RCPT TO") -> writer.reply("250 OK")
+                    line == "DATA" -> {
+                        writer.reply("354 End data")
+                        while (true) {
+                            val data = reader.readLine() ?: break
+                            if (data == ".") break
+                            dataLines += data
+                        }
+                        writer.reply("250 queued")
+                    }
+                    line == "QUIT" -> {
+                        writer.reply("221 bye")
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    private fun BufferedWriter.reply(line: String) {
+        write("$line\r\n")
+        flush()
+    }
+
+    override fun close() {
+        runCatching { socket.close() }
+        worker.join(1_000)
+    }
 }
 
 private class FakeSmtpServer(

@@ -24,5 +24,5 @@ data class DeliveryTransportResult(
 )
 
 interface MailTransport {
-    fun deliver(command: DeliverEmailCommand): DeliveryTransportResult
+    suspend fun deliver(command: DeliverEmailCommand): DeliveryTransportResult
 }
