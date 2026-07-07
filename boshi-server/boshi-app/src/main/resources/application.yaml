@@ -84,6 +84,16 @@ boshi:
   auth:
     apiKey: ${BOSHI_API_KEY:12345}
 
+  admin:
+    apiKey: ${BOSHI_ADMIN_API_KEY:admin-dev-key}
+
+  bootstrap:
+    projectId: ${BOSHI_BOOTSTRAP_PROJECT_ID:default}
+    projectKey: ${BOSHI_BOOTSTRAP_PROJECT_KEY:default}
+    projectName: ${BOSHI_BOOTSTRAP_PROJECT_NAME:Default Project}
+    apiKey: ${BOSHI_API_KEY:12345}
+    senderDomain: ${BOSHI_BOOTSTRAP_SENDER_DOMAIN:example.com}
+
   delivery:
     mode: direct-mx
     maxAttempts: ${BOSHI_DELIVERY_MAX_ATTEMPTS:5}

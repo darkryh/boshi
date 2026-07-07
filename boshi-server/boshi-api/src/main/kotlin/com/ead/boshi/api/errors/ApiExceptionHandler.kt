@@ -4,6 +4,9 @@ import com.ead.boshi.domain.BoshiDomainException
 import com.ead.boshi.domain.InvalidEmailAddressException
 import com.ead.boshi.domain.MessageIdRequiredException
 import com.ead.boshi.domain.MessageNotFoundException
+import com.ead.boshi.domain.SenderDomainNotVerifiedException
+import com.ead.boshi.domain.UnauthorizedAdminApiKeyException
+import com.ead.boshi.domain.UnauthorizedApiKeyException
 import io.github.darkryh.katalyst.ktor.builder.katalystExceptionHandler
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -26,6 +29,18 @@ fun Application.apiExceptionHandler() = katalystExceptionHandler {
 
     exception<MessageNotFoundException> { call, exception ->
         call.respond(HttpStatusCode.NotFound, error("MESSAGE_NOT_FOUND", exception.message))
+    }
+
+    exception<UnauthorizedApiKeyException> { call, exception ->
+        call.respond(HttpStatusCode.Unauthorized, error("UNAUTHORIZED", exception.message))
+    }
+
+    exception<UnauthorizedAdminApiKeyException> { call, exception ->
+        call.respond(HttpStatusCode.Unauthorized, error("UNAUTHORIZED_ADMIN", exception.message))
+    }
+
+    exception<SenderDomainNotVerifiedException> { call, exception ->
+        call.respond(HttpStatusCode.BadRequest, error("SENDER_DOMAIN_NOT_VERIFIED", exception.message))
     }
 
     exception<BoshiDomainException> { call, exception ->
