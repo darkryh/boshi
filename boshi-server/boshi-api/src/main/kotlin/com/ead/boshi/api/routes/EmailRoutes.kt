@@ -89,17 +89,37 @@ fun Route.emailRoutes() = katalystRouting {
 }
 
 private fun SubmitEmailRequest.toCommand(sourceIp: String): SubmitEmailCommand {
-    val recipients = when {
+    val legacyRecipients = when {
         to.isNotEmpty() -> to
         !recipient.isNullOrBlank() -> listOf(recipient)
         else -> emptyList()
     }
+    val normalizedTo = toMailboxes.map { MailboxCommand(it.email, it.name) }.ifEmpty {
+        legacyRecipients.map { MailboxCommand(email = it) }
+    }
+    val fromMailbox = from ?: MailboxRequest(email = requireNotNull(fromEmail) { "from.email is required" })
     return SubmitEmailCommand(
-        from = from,
-        to = recipients,
+        from = fromMailbox.email,
+        fromName = fromMailbox.name,
+        to = legacyRecipients,
+        toMailboxes = normalizedTo,
+        cc = cc.map { MailboxCommand(it.email, it.name) },
+        bcc = bcc.map { MailboxCommand(it.email, it.name) },
+        replyTo = replyTo.map { MailboxCommand(it.email, it.name) },
         subject = subject,
         html = html,
         text = text,
+        headers = headers,
+        attachments = attachments.map {
+            AttachmentCommand(
+                filename = it.filename,
+                contentType = it.contentType,
+                contentBase64 = it.contentBase64,
+                contentId = it.contentId,
+                inline = it.inline
+            )
+        },
+        idempotencyKey = idempotencyKey,
         tagsJson = tags?.let { Json.encodeToString(it) },
         metadataJson = metadata?.let { Json.encodeToString(it) },
         sourceIp = sourceIp

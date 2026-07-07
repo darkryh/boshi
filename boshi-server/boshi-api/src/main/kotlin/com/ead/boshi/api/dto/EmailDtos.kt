@@ -4,14 +4,37 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class SubmitEmailRequest(
-    val from: String,
+    val from: MailboxRequest? = null,
+    val fromEmail: String? = null,
     val to: List<String> = emptyList(),
+    val toMailboxes: List<MailboxRequest> = emptyList(),
+    val cc: List<MailboxRequest> = emptyList(),
+    val bcc: List<MailboxRequest> = emptyList(),
+    val replyTo: List<MailboxRequest> = emptyList(),
     val recipient: String? = null,
     val subject: String,
-    val html: String,
+    val html: String? = null,
     val text: String? = null,
+    val headers: Map<String, String> = emptyMap(),
+    val attachments: List<AttachmentRequest> = emptyList(),
+    val idempotencyKey: String? = null,
     val tags: List<String>? = null,
     val metadata: Map<String, String>? = null
+)
+
+@Serializable
+data class MailboxRequest(
+    val email: String,
+    val name: String? = null
+)
+
+@Serializable
+data class AttachmentRequest(
+    val filename: String,
+    val contentType: String,
+    val contentBase64: String,
+    val contentId: String? = null,
+    val inline: Boolean = false
 )
 
 @Serializable
