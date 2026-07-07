@@ -3,9 +3,11 @@
 
 ktor:
   deployment:
-    # Production: bind to all interfaces for load balancer access
-    host: 0.0.0.0
-    port: 8081
+    # Production: loopback by default — nginx terminates TLS and proxies to boshi,
+    # so the app itself is never exposed directly. Override for other topologies.
+    host: ${BOSHI_SERVER_HOST:127.0.0.1}
+    # Env-overridable for the target machine; 8080 is taken by another server there.
+    port: ${BOSHI_SERVER_PORT:8090}
 
     # Recommended production shutdown configuration
     shutdownGracePeriod: 5000      # 5 seconds
@@ -37,14 +39,6 @@ database:
     connectionTimeout: 30000
     idleTimeout: 600000
     maxLifetime: 1800000
-
-# JWT Configuration - Production
-jwt:
-  secret: ${JWT_SECRET}            # Required: MUST be set via env var
-  issuer: ${JWT_ISSUER}
-  audience: ${JWT_AUDIENCE}
-  realm: ${JWT_REALM}
-  expirationSeconds: ${JWT_EXPIRATION:3600}
 
 # Application Environment - Production
 app:

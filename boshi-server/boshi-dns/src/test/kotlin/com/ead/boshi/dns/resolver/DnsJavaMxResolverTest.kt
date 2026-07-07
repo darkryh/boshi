@@ -5,6 +5,7 @@ import com.ead.boshi.application.ports.MxRecordRepository
 import com.ead.boshi.dns.config.DnsConfig
 import com.ead.boshi.domain.DnsResolutionException
 import com.ead.boshi.domain.MxRecord
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -22,7 +23,7 @@ class DnsJavaMxResolverTest {
         val lookup = FakeLookupClient()
         val resolver = DnsJavaMxResolver(DnsConfig(mxCacheTtlSeconds = 60), repo, clock, lookup)
 
-        val result = resolver.resolve("Example.COM")
+        val result = runBlocking { resolver.resolve("Example.COM") }
 
         assertEquals(listOf("cached.example.com"), result.map { it.host })
         assertEquals(0, lookup.calls)
@@ -37,7 +38,7 @@ class DnsJavaMxResolverTest {
         ))
         val resolver = DnsJavaMxResolver(DnsConfig(mxCacheTtlSeconds = 60), repo, clock, lookup)
 
-        val result = resolver.resolve("example.com")
+        val result = runBlocking { resolver.resolve("example.com") }
 
         assertEquals(listOf("mx1.example.com", "mx2.example.com"), result.map { it.host })
         assertEquals(1, lookup.calls)
@@ -48,8 +49,8 @@ class DnsJavaMxResolverTest {
     fun `blank domain and empty lookup fail explicitly`() {
         val resolver = DnsJavaMxResolver(DnsConfig(), FakeMxRepo(), clock, FakeLookupClient(emptyList()))
 
-        assertThrows(DnsResolutionException::class.java) { resolver.resolve("") }
-        assertThrows(DnsResolutionException::class.java) { resolver.resolve("example.com") }
+        assertThrows(DnsResolutionException::class.java) { runBlocking { resolver.resolve("") } }
+        assertThrows(DnsResolutionException::class.java) { runBlocking { resolver.resolve("example.com") } }
     }
 }
 
@@ -57,13 +58,13 @@ private class FakeMxRepo(
     private val cached: List<MxRecord> = emptyList()
 ) : MxRecordRepository {
     val saved = mutableListOf<MxRecord>()
-    override fun saveAll(records: List<MxRecord>): List<MxRecord> {
+    override suspend fun saveAll(records: List<MxRecord>): List<MxRecord> {
         saved += records
         return records
     }
-    override fun findValidByDomain(domain: String, nowMillis: Long): List<MxRecord> =
+    override suspend fun findValidByDomain(domain: String, nowMillis: Long): List<MxRecord> =
         cached.filter { it.domain == domain && it.expiresAtMillis > nowMillis }.sortedBy { it.priority }
-    override fun deleteExpiredBefore(beforeMillis: Long): Long = 0
+    override suspend fun deleteExpiredBefore(beforeMillis: Long): Long = 0
 }
 
 private class FakeLookupClient(

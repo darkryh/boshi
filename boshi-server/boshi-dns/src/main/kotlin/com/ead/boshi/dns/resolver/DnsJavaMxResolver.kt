@@ -14,7 +14,7 @@ class DnsJavaMxResolver(
     private val clock: Clock,
     private val lookupClient: MxLookupClient
 ) : MxResolver, Component {
-    override fun resolve(domain: String): List<MxRecord> {
+    override suspend fun resolve(domain: String): List<MxRecord> {
         val normalized = domain.trim().lowercase()
         if (normalized.isBlank()) throw DnsResolutionException("Domain cannot be blank")
 

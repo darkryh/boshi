@@ -41,7 +41,7 @@ class DnsJavaMxLookupClient(
     }
 
     private fun buildResolvers(): List<Resolver> =
-        dnsConfig.servers.flatMap { host ->
+        dnsConfig.serverList.flatMap { host ->
             listOf(false, true).mapNotNull { tcp ->
                 runCatching {
                     SimpleResolver(host).apply {
