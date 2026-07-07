@@ -9,6 +9,7 @@ import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeBodyPart
 import jakarta.mail.internet.MimeMessage
 import jakarta.mail.internet.MimeMultipart
+import jakarta.mail.internet.MimePart
 import jakarta.mail.util.ByteArrayDataSource
 import io.github.darkryh.katalyst.core.component.Component
 import java.io.ByteArrayOutputStream
@@ -70,11 +71,12 @@ class JakartaMailMessageRenderer : MailMessageRenderer, Component {
         message.setHeader("Message-ID", "<${input.messageId}@${input.messageIdDomain}>")
         input.customHeaders.forEach { (name, value) -> message.setHeader(name, value) }
 
-        val bodyPart = bodyPart(input.textBody, input.htmlBody)
         if (input.attachments.isEmpty()) {
-            message.setContent(bodyPart.content, bodyPart.contentType)
+            applyBody(message, input.textBody, input.htmlBody)
         } else {
             val mixed = MimeMultipart("mixed")
+            val bodyPart = MimeBodyPart()
+            applyBody(bodyPart, input.textBody, input.htmlBody)
             mixed.addBodyPart(bodyPart)
             input.attachments.forEach { mixed.addBodyPart(it.toBodyPart()) }
             message.setContent(mixed)
@@ -97,8 +99,13 @@ class JakartaMailMessageRenderer : MailMessageRenderer, Component {
         return DkimMessage(message, signer)
     }
 
-    private fun bodyPart(textBody: String?, htmlBody: String?): MimeBodyPart {
-        val part = MimeBodyPart()
+    // MimePart.getContentType() reads back the Content-Type *header*, which Jakarta Mail only
+    // populates when the part is serialized (updateHeaders(), triggered by saveChanges()/writeTo()).
+    // Building a throwaway MimeBodyPart and copying its .content/.contentType right after
+    // setContent() reads that header before it's ever computed, so it always comes back as the
+    // default "text/plain" regardless of the real type — set content directly on the final target
+    // (message or body part) instead of round-tripping through a part's not-yet-saved headers.
+    private fun applyBody(target: MimePart, textBody: String?, htmlBody: String?) {
         when {
             !textBody.isNullOrBlank() && !htmlBody.isNullOrBlank() -> {
                 val alternative = MimeMultipart("alternative")
@@ -108,12 +115,11 @@ class JakartaMailMessageRenderer : MailMessageRenderer, Component {
                 alternative.addBodyPart(MimeBodyPart().apply {
                     setContent(htmlBody, "text/html; charset=UTF-8")
                 })
-                part.setContent(alternative)
+                target.setContent(alternative)
             }
-            !htmlBody.isNullOrBlank() -> part.setContent(htmlBody, "text/html; charset=UTF-8")
-            else -> part.setText(textBody.orEmpty(), UTF_8)
+            !htmlBody.isNullOrBlank() -> target.setContent(htmlBody, "text/html; charset=UTF-8")
+            else -> target.setText(textBody.orEmpty(), UTF_8)
         }
-        return part
     }
 
     private fun EmailAttachment.toBodyPart(): MimeBodyPart =
