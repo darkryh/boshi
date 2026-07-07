@@ -2,6 +2,8 @@ package com.ead.boshi.app
 
 import com.ead.boshi.api.dto.EmailStatsResponse
 import com.ead.boshi.api.dto.EmailStatusResponse
+import com.ead.boshi.api.dto.CreatedProjectApiKeyResponse
+import com.ead.boshi.api.dto.ProjectResponse
 import com.ead.boshi.api.dto.SubmitEmailResponse
 import io.github.darkryh.katalyst.config.DatabaseConfig
 import io.github.darkryh.katalyst.testing.ktor.katalystTestApplication
@@ -29,6 +31,8 @@ class ApiIntegrationTest {
             config(mapOf(
                 "boshi.auth.apiKey" to "test-api-key",
                 "authentication.api-key" to "test-api-key",
+                "boshi.admin.apiKey" to "admin-test-key",
+                "boshi.bootstrap.apiKey" to "test-api-key",
                 "boshi.smtp.direct.port" to 25,
                 "boshi.smtp.server.port" to 0,  // ephemeral: tests must not bind the real SMTP port
                 "boshi.delivery.maxAttempts" to 3
@@ -45,9 +49,11 @@ class ApiIntegrationTest {
                 """
                 {
                   "from": {"email": "sender@example.com", "name": "Sender"},
-                  "toMailboxes": [{"email": "recipient@example.com", "name": "Recipient"}],
-                  "subject": "Hello",
-                  "html": "<p>Hello</p>",
+                  "to": [{"email": "recipient@example.com", "name": "Recipient"}],
+                  "content": {
+                    "subject": "Hello",
+                    "html": "<p>Hello</p>"
+                  },
                   "metadata": {"source": "test"}
                 }
                 """.trimIndent()
@@ -82,12 +88,86 @@ class ApiIntegrationTest {
     }
 
     @Test
+    fun `admin can create project api key and project can send email`() = katalystTestApplication(
+        configureEnvironment = {
+            database(testDbConfig())
+            scan("com.ead.boshi")
+            config(mapOf(
+                "boshi.auth.apiKey" to "test-api-key",
+                "authentication.api-key" to "test-api-key",
+                "boshi.admin.apiKey" to "admin-test-key",
+                "boshi.bootstrap.apiKey" to "test-api-key",
+                "boshi.smtp.server.port" to 0
+            ))
+        }
+    ) {
+        val projectResponse = client.post("/projects") {
+            bearerAuth("admin-test-key")
+            header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+            setBody(
+                """
+                {
+                  "projectKey": "billing-app",
+                  "name": "Billing App"
+                }
+                """.trimIndent()
+            )
+        }
+        assertEquals(HttpStatusCode.Created, projectResponse.status)
+        val project = Json.decodeFromString<ProjectResponse>(projectResponse.bodyAsText())
+
+        val keyResponse = client.post("/projects/${project.projectId}/api-keys") {
+            bearerAuth("admin-test-key")
+            header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+            setBody("""{"name":"billing-backend"}""")
+        }
+        assertEquals(HttpStatusCode.Created, keyResponse.status)
+        val apiKey = Json.decodeFromString<CreatedProjectApiKeyResponse>(keyResponse.bodyAsText())
+        assertTrue(apiKey.key.startsWith("boshi_live_"))
+
+        val sender = client.post("/sender-identities") {
+            bearerAuth(apiKey.key)
+            header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+            setBody("""{"domain":"billing.example.com"}""")
+        }
+        assertEquals(HttpStatusCode.Created, sender.status)
+        assertTrue(sender.bodyAsText().contains("\"status\":\"Pending\""))
+
+        val activateSender = client.post("/projects/${project.projectId}/sender-identities/activate") {
+            bearerAuth("admin-test-key")
+            header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+            setBody("""{"domain":"billing.example.com"}""")
+        }
+        assertEquals(HttpStatusCode.OK, activateSender.status)
+
+        val send = client.post("/emails") {
+            bearerAuth(apiKey.key)
+            header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+            setBody(
+                """
+                {
+                  "from": {"email": "no-reply@billing.example.com", "name": "Billing"},
+                  "to": [{"email": "recipient@example.com"}],
+                  "content": {
+                    "subject": "Invoice ready",
+                    "html": "<p>Invoice ready</p>"
+                  }
+                }
+                """.trimIndent()
+            )
+        }
+        assertEquals(HttpStatusCode.Accepted, send.status)
+    }
+
+    @Test
     fun `health endpoints are stable json`() = katalystTestApplication(
         configureEnvironment = {
             database(testDbConfig())
             scan("com.ead.boshi")
             config("boshi.auth.apiKey", "test-api-key")
             config("authentication.api-key", "test-api-key")
+            config("boshi.admin.apiKey", "admin-test-key")
+            config("boshi.bootstrap.apiKey", "test-api-key")
             config("boshi.smtp.server.port", 0)  // ephemeral: tests must not bind the real SMTP port
         }
     ) {
