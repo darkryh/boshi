@@ -4,7 +4,9 @@ import com.ead.boshi.application.config.DeliveryConfig
 import com.ead.boshi.application.ports.Clock
 import com.ead.boshi.application.ports.EmailMessageRepository
 import com.ead.boshi.application.ports.EmailRecipientRepository
+import com.ead.boshi.application.ports.EmailTemplateRepository
 import com.ead.boshi.application.ports.IdGenerator
+import com.ead.boshi.application.ports.SenderIdentityRepository
 import com.ead.boshi.domain.DeliveryStatus
 import com.ead.boshi.domain.EmailAddress
 import com.ead.boshi.domain.EmailAttachment
@@ -13,6 +15,7 @@ import com.ead.boshi.domain.EmailMessage
 import com.ead.boshi.domain.EmailRecipient
 import com.ead.boshi.domain.Mailbox
 import com.ead.boshi.domain.RecipientKind
+import com.ead.boshi.domain.SenderDomainNotVerifiedException
 import io.github.darkryh.katalyst.core.component.Service
 import java.security.MessageDigest
 
@@ -20,19 +23,29 @@ class SubmitEmailUseCase(
     private val deliveryConfig: DeliveryConfig,
     private val messageRepository: EmailMessageRepository,
     private val recipientRepository: EmailRecipientRepository,
+    private val senderIdentityRepository: SenderIdentityRepository,
+    private val templateRepository: EmailTemplateRepository,
     private val idGenerator: IdGenerator,
     private val clock: Clock
 ) : Service {
     suspend fun execute(command: SubmitEmailCommand): SubmitEmailResult = transactionManager.transaction {
+        require(command.projectId.isNotBlank()) { "Project ID is required" }
+        require((command.content == null) != (command.template == null)) {
+            "Exactly one of content or template is required"
+        }
         val recipientInputs = command.recipients()
         require(recipientInputs.isNotEmpty()) { "At least one recipient is required" }
 
         val sender = EmailAddress.parse(command.from)
+        if (!senderIdentityRepository.isAuthorized(command.projectId, sender)) {
+            throw SenderDomainNotVerifiedException(sender.domain)
+        }
         val recipients = recipientInputs.distinctBy { it.kind to it.mailbox.email.lowercase() }
+        val resolvedContent = command.resolveContent()
         val content = EmailContent(
-            subject = command.subject,
-            htmlBody = command.html.orEmpty(),
-            textBody = command.text,
+            subject = resolvedContent.subject,
+            htmlBody = resolvedContent.html.orEmpty(),
+            textBody = resolvedContent.text,
             fromName = command.fromName,
             replyTo = command.replyTo.map { it.toMailbox() },
             customHeaders = command.headers,
@@ -49,15 +62,16 @@ class SubmitEmailUseCase(
         val now = clock.nowMillis()
         val messageId = idGenerator.nextMessageId()
         val contentHash = sha256(
-            command.subject +
-                command.html.orEmpty() +
-                command.text.orEmpty() +
+            resolvedContent.subject +
+                resolvedContent.html.orEmpty() +
+                resolvedContent.text.orEmpty() +
                 command.headers.entries.sortedBy { it.key }.joinToString("") { "${it.key}:${it.value}" } +
                 command.attachments.joinToString("") { it.filename + it.contentType + it.contentBase64 }
         )
 
         val message = messageRepository.save(
             EmailMessage(
+                projectId = command.projectId,
                 messageId = messageId,
                 sender = sender,
                 content = content,
@@ -69,6 +83,8 @@ class SubmitEmailUseCase(
                 envelopeFrom = sender,
                 idempotencyKey = command.idempotencyKey,
                 idempotencyHash = command.idempotencyKey?.let { sha256(it + contentHash) },
+                templateKey = resolvedContent.templateKey,
+                templateVersion = resolvedContent.templateVersion,
                 tagsJson = command.tagsJson,
                 metadataJson = command.metadataJson
             )
@@ -77,6 +93,7 @@ class SubmitEmailUseCase(
         recipientRepository.saveAll(
             recipients.mapIndexed { index, input ->
                 EmailRecipient(
+                    projectId = command.projectId,
                     recipientId = "${message.messageId.value}-${index + 1}",
                     messageId = message.messageId,
                     recipient = EmailAddress.parse(input.mailbox.email),
@@ -110,6 +127,38 @@ class SubmitEmailUseCase(
             bcc.map { RecipientInput(it, RecipientKind.Bcc) }
     }
 
+    private fun SubmitEmailCommand.resolveContent(): ResolvedContent {
+        content?.let {
+            return ResolvedContent(
+                subject = it.subject,
+                html = it.html,
+                text = it.text
+            )
+        }
+        val templateCommand = requireNotNull(template)
+        val version = templateRepository.findActiveVersion(projectId, templateCommand.key)
+            ?: throw IllegalArgumentException("Active template not found: ${templateCommand.key}")
+        return ResolvedContent(
+            subject = TemplateVariableRenderer.renderText(
+                version.subjectTemplate,
+                templateCommand.variables,
+                "subject"
+            ).orEmpty(),
+            html = TemplateVariableRenderer.renderHtml(
+                version.htmlTemplate,
+                templateCommand.variables,
+                "html"
+            ),
+            text = TemplateVariableRenderer.renderText(
+                version.textTemplate,
+                templateCommand.variables,
+                "text"
+            ),
+            templateKey = version.templateKey,
+            templateVersion = version.version
+        )
+    }
+
     private fun MailboxCommand.toMailbox(): Mailbox =
         Mailbox(EmailAddress.parse(email), name)
 
@@ -119,4 +168,12 @@ class SubmitEmailUseCase(
     }
 
     private fun Int.daysToMillis(): Long = this.toLong() * 24L * 60L * 60L * 1000L
+
+    private data class ResolvedContent(
+        val subject: String,
+        val html: String?,
+        val text: String?,
+        val templateKey: String? = null,
+        val templateVersion: Int? = null
+    )
 }

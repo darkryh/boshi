@@ -1,6 +1,7 @@
 package com.ead.boshi.smtp.server
 
 import com.ead.boshi.application.usecases.SubmitEmailCommand
+import com.ead.boshi.application.usecases.EmailContentCommand
 import io.github.darkryh.katalyst.core.component.Component
 import kotlinx.coroutines.runBlocking
 import java.io.BufferedReader
@@ -81,9 +82,11 @@ class SmtpSessionHandler(
                 SubmitEmailCommand(
                     from = sender,
                     to = state.recipients.toList(),
-                    subject = parsed.subject.ifBlank { "(no subject)" },
-                    html = parsed.body.ifBlank { parsed.subject.ifBlank { "(empty)" } },
-                    text = parsed.body,
+                    content = EmailContentCommand(
+                        subject = parsed.subject.ifBlank { "(no subject)" },
+                        html = parsed.body.ifBlank { parsed.subject.ifBlank { "(empty)" } },
+                        text = parsed.body
+                    ),
                     sourceIp = remoteHost
                 )
             )

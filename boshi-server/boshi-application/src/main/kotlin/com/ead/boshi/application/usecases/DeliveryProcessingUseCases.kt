@@ -116,7 +116,7 @@ private class DeliveryProcessingWorkflow(
 
             var message: com.ead.boshi.domain.EmailMessage? = null
             transaction {
-                message = messageRepository.findByMessageId(recipient.messageId)
+                message = messageRepository.findByProjectAndMessageId(recipient.projectId, recipient.messageId)
             }
 
             val attemptNumber = recipient.attemptCount + 1
@@ -146,13 +146,14 @@ private class DeliveryProcessingWorkflow(
 
             transaction {
                 if (message != null && gate?.updateDomainState != false) {
-                    updateDomainState(recipient.recipient.domain, result, finished)
+                    updateDomainState(recipient.projectId, recipient.recipient.domain, result, finished)
                 }
                 recipientRepository.save(updated)
                 attemptRepository.save(
-                    DeliveryAttempt(
-                        messageId = recipient.messageId,
-                        recipientId = recipientId,
+                        DeliveryAttempt(
+                            projectId = recipient.projectId,
+                            messageId = recipient.messageId,
+                            recipientId = recipientId,
                         attemptNumber = attemptNumber,
                         transportMode = result.mode,
                         mxHost = result.mxHost,
@@ -185,7 +186,7 @@ private class DeliveryProcessingWorkflow(
     }
 
     private fun deliveryGate(recipient: EmailRecipient, now: Long): DeliveryGate? {
-        val suppression = suppressionRepository.findActiveByEmail(recipient.recipient, now)
+        val suppression = suppressionRepository.findActiveByProjectAndEmail(recipient.projectId, recipient.recipient, now)
         if (suppression != null) {
             return DeliveryGate(
                 result = DeliveryTransportResult(
@@ -198,7 +199,7 @@ private class DeliveryProcessingWorkflow(
             )
         }
 
-        val domainState = domainDeliveryStateRepository.findByDomain(recipient.recipient.domain)
+        val domainState = domainDeliveryStateRepository.findByProjectAndDomain(recipient.projectId, recipient.recipient.domain)
         if (domainState?.isPaused(now) == true) {
             return DeliveryGate(
                 result = DeliveryTransportResult(
@@ -215,9 +216,9 @@ private class DeliveryProcessingWorkflow(
         return null
     }
 
-    private fun updateDomainState(domain: String, result: DeliveryTransportResult, now: Long) {
-        val current = domainDeliveryStateRepository.findByDomain(domain)
-            ?: DomainDeliveryState(domain = domain, updatedAtMillis = now)
+    private fun updateDomainState(projectId: String, domain: String, result: DeliveryTransportResult, now: Long) {
+        val current = domainDeliveryStateRepository.findByProjectAndDomain(projectId, domain)
+            ?: DomainDeliveryState(projectId = projectId, domain = domain, updatedAtMillis = now)
         val updated = if (result.success) {
             current.copy(
                 status = DomainDeliveryStatus.Active,

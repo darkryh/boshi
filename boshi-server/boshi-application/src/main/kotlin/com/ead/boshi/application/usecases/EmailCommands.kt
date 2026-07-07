@@ -1,6 +1,7 @@
 package com.ead.boshi.application.usecases
 
 data class SubmitEmailCommand(
+    val projectId: String = "default",
     val from: String,
     val fromName: String? = null,
     val to: List<String>,
@@ -8,15 +9,32 @@ data class SubmitEmailCommand(
     val cc: List<MailboxCommand> = emptyList(),
     val bcc: List<MailboxCommand> = emptyList(),
     val replyTo: List<MailboxCommand> = emptyList(),
-    val subject: String,
-    val html: String? = null,
-    val text: String? = null,
+    val content: EmailContentCommand? = null,
+    val template: TemplateEmailCommand? = null,
     val headers: Map<String, String> = emptyMap(),
     val attachments: List<AttachmentCommand> = emptyList(),
     val idempotencyKey: String? = null,
     val tagsJson: String? = null,
     val metadataJson: String? = null,
     val sourceIp: String
+) {
+    val subject: String
+        get() = requireNotNull(content) { "Rendered content is not available before template resolution" }.subject
+    val html: String?
+        get() = content?.html
+    val text: String?
+        get() = content?.text
+}
+
+data class EmailContentCommand(
+    val subject: String,
+    val html: String? = null,
+    val text: String? = null
+)
+
+data class TemplateEmailCommand(
+    val key: String,
+    val variables: Map<String, String> = emptyMap()
 )
 
 data class MailboxCommand(
