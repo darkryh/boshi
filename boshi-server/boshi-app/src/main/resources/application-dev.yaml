@@ -5,7 +5,7 @@ ktor:
   deployment:
     # Development defaults: localhost, common dev port
     host: ${SERVER_HOST:localhost}
-    #port: ${SERVER_PORT:8092}
+    #port: ${BOSHI_SERVER_PORT:8092}
 
     # Relaxed timeouts for debugging
     shutdownGracePeriod: 2000     # Give more time during development
@@ -37,10 +37,6 @@ database:
     connectionTimeout: ${DB_TIMEOUT:30000}
     idleTimeout: ${DB_IDLE_TIMEOUT:600000}
     maxLifetime: ${DB_MAX_LIFETIME:1800000}
-
-# JWT Configuration - Development
-jwt:
-  expirationSeconds: 86400  # 24 hours for dev convenience
 
 # Application Environment - Development
 app:

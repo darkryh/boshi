@@ -29,7 +29,7 @@ class AuthenticationMiddlewareTest {
         configureEnvironment = {
             database(inMemoryDatabaseConfig())
             scan("com.ead.boshi.auth")
-            config("authentication.api-key", "test-api-key")
+            config("boshi.auth.apiKey", "test-api-key")
         }
     ) { env ->
         val response = client.get("/test-protected") {
@@ -44,7 +44,7 @@ class AuthenticationMiddlewareTest {
         configureEnvironment = {
             database(inMemoryDatabaseConfig())
             scan("com.ead.boshi.auth")
-            config("authentication.api-key", "test-api-key")
+            config("boshi.auth.apiKey", "test-api-key")
         }
     ) { env ->
         val response = client.get("/test-protected") {
@@ -58,7 +58,7 @@ class AuthenticationMiddlewareTest {
         configureEnvironment = {
             database(inMemoryDatabaseConfig())
             scan("com.ead.boshi.auth")
-            config("authentication.api-key", "test-api-key")
+            config("boshi.auth.apiKey", "test-api-key")
         }
     ) { env ->
         val response = client.get("/test-protected")
