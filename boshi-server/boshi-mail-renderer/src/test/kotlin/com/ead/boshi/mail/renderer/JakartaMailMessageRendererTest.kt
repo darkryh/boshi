@@ -30,6 +30,33 @@ class JakartaMailMessageRendererTest {
     }
 
     @Test
+    fun `renders html-only message with text-html content type`() {
+        val rendered = renderer.render(
+            baseInput(
+                textBody = null,
+                htmlBody = "<p>Hello html only</p>"
+            )
+        )
+
+        val message = rendered.bytes.toString(Charsets.UTF_8)
+        assertTrue(message.contains("Content-Type: text/html"), "expected text/html content type, got:\n$message")
+        assertFalse(message.contains("Content-Type: text/plain"))
+    }
+
+    @Test
+    fun `renders text-only message with text-plain content type`() {
+        val rendered = renderer.render(
+            baseInput(
+                textBody = "Hello text only",
+                htmlBody = null
+            )
+        )
+
+        val message = rendered.bytes.toString(Charsets.UTF_8)
+        assertTrue(message.contains("Content-Type: text/plain"), "expected text/plain content type, got:\n$message")
+    }
+
+    @Test
     fun `adds dkim signature when signing identity is supplied`() {
         val privateKey = KeyPairGenerator.getInstance("RSA")
             .apply { initialize(1024) }
