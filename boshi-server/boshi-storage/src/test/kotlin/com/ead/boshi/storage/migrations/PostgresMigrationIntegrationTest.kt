@@ -34,6 +34,10 @@ class PostgresMigrationIntegrationTest {
                     withLogs = false
                 )
             }
+            if (pending.isNotEmpty()) {
+                System.err.println("Pending PostgreSQL DDL after baseline migration:")
+                pending.forEach(System.err::println)
+            }
             assertTrue(pending.isEmpty(), "Pending PostgreSQL DDL:\n${pending.joinToString("\n")}")
         } finally {
             factory.close()
