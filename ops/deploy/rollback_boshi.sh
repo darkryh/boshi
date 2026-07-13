@@ -79,6 +79,8 @@ if ! wait_ready "$revision"; then
 fi
 
 if [[ "$REQUIRE_SMTP" == true ]]; then
+  # Expansion is intentionally deferred to the child Bash receiving host/port as positional args.
+  # shellcheck disable=SC2016
   timeout 8 bash -c '
     exec 3<>"/dev/tcp/$1/$2"
     IFS= read -r banner <&3

@@ -7,7 +7,10 @@ if type mapfile >/dev/null 2>&1; then mapfile_supported=true; fi
 if [[ "$mapfile_supported" == true ]]; then
   mapfile -t reports < <(find boshi-server -path '*/build/test-results/test/TEST-*.xml' -type f | sort)
 else
-  reports=( $(find boshi-server -path '*/build/test-results/test/TEST-*.xml' -type f | sort) )
+  reports=()
+  while IFS= read -r report; do
+    [[ -n "$report" ]] && reports+=("$report")
+  done < <(find boshi-server -path '*/build/test-results/test/TEST-*.xml' -type f | sort)
 fi
 
 [[ ${#reports[@]} -gt 0 ]] || { echo "No JUnit reports were produced" >&2; exit 1; }

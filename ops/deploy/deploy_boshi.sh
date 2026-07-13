@@ -112,6 +112,8 @@ wait_for_readiness() {
 }
 
 smtp_gate() {
+  # Expansion is intentionally deferred to the child Bash receiving host/port as positional args.
+  # shellcheck disable=SC2016
   timeout 8 bash -c '
     exec 3<>"/dev/tcp/$1/$2"
     IFS= read -r banner <&3
@@ -192,7 +194,10 @@ trap release_lock EXIT
 
 echo "==> Pruning old releases (keep $KEEP_RELEASES)"
 current_target="$(readlink -f "$CURRENT_LINK")"
-releases=( $(ls -1dt "$RELEASES_DIR"/*/ 2>/dev/null || true) )
+releases=()
+while IFS= read -r release; do
+  [[ -n "$release" ]] && releases+=("$release")
+done < <(ls -1dt "$RELEASES_DIR"/*/ 2>/dev/null || true)
 for ((index=KEEP_RELEASES; index<${#releases[@]}; index++)); do
   candidate="${releases[$index]%/}"
   [[ "$(readlink -f "$candidate")" == "$current_target" ]] && continue

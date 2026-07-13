@@ -15,6 +15,7 @@ label="${1:-manual_$(date -u +%Y%m%dT%H%M%SZ)}"
 
 set -a
 # The file is root-owned and is also consumed by systemd as trusted configuration.
+# shellcheck source=/dev/null
 source "$ENV_FILE"
 set +a
 
@@ -38,7 +39,10 @@ PGUSER="$DB_USERNAME" PGPASSWORD="$DB_PASSWORD" pg_dump \
 pg_restore --list "$destination" >/dev/null
 chmod 0600 "$destination"
 
-backups=( $(ls -1t "$BACKUP_DIR"/*.dump 2>/dev/null || true) )
+backups=()
+while IFS= read -r backup; do
+  [[ -n "$backup" ]] && backups+=("$backup")
+done < <(ls -1t "$BACKUP_DIR"/*.dump 2>/dev/null || true)
 for ((index=KEEP_BACKUPS; index<${#backups[@]}; index++)); do
   rm -f "${backups[$index]}"
 done
