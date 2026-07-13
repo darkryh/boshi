@@ -9,19 +9,24 @@
 # Opt out of the TUI entirely with: KATALYST_TUI_ENABLED=false ./run.sh
 #
 # Profiles: all arguments are forwarded to the app, so profile selection works as usual:
-#   ./run.sh --profile=dev          (or --katalyst-profile=staging)
+#   ./run.sh --profile=dev          (or --profile=staging)
 #   KATALYST_PROFILE=prod ./run.sh
 #
-# The embedded TUI needs the local katalyst checkout next to this repo (see settings.gradle.kts);
-# without it the build still works from Maven Central but runs with plain logs.
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 GRADLEW="$SCRIPT_DIR/gradlew"
 BIN_FILE="$SCRIPT_DIR/boshi-server/boshi-app/build/install/boshi-app/bin/boshi-app"
 
-echo "Building boshi-app..."
 cd "$SCRIPT_DIR" || exit 1
-"$GRADLEW" :boshi-server:boshi-app:installDist --warning-mode all || {
+if [ -t 0 ] && [ -t 1 ]; then
+    TUI_MODE=true
+    GRADLE_ARGS="--quiet"
+else
+    TUI_MODE=false
+    GRADLE_ARGS="--warning-mode all"
+fi
+
+"$GRADLEW" :boshi-server:boshi-app:installDist $GRADLE_ARGS || {
     echo "Build failed"
     exit 1
 }
@@ -31,8 +36,12 @@ if [ ! -f "$BIN_FILE" ]; then
     exit 1
 fi
 
-if [ -t 0 ] && [ -t 1 ]; then
-    echo "Launching boshi-app (bootstrap progress renders in the TUI, then the inspector)..."
+if [ "$TUI_MODE" = true ]; then
+    # The embedded inspector owns this terminal. Suppress Logback output so it cannot corrupt the
+    # full-screen UI; errors remain visible and the TUI exposes the boot/runtime state instead.
+    export ROOT_LOG_LEVEL="${ROOT_LOG_LEVEL:-WARN}"
+    export KATALYST_LOG_LEVEL="${KATALYST_LOG_LEVEL:-WARN}"
+    export KATALYST_TELEMETRY_QUIET="${KATALYST_TELEMETRY_QUIET:-true}"
 else
     echo "No interactive terminal detected: running with plain logs (no TUI)."
 fi

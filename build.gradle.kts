@@ -17,7 +17,15 @@ allprojects {
 }
 
 subprojects {
-    tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    // The published Katalyst BOM is the sole authority for every Katalyst module version.
+    // Test configurations inherit these constraints from implementation.
+    pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
+        dependencies {
+            add("implementation", platform(libs.katalyst.bom))
+        }
+    }
+
+    tasks.withType<Test>().configureEach {
         useJUnitPlatform()
     }
 }

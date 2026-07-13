@@ -1,15 +1,9 @@
 plugins {
     // The single Katalyst consumer plugin applies Kotlin JVM, kotlinx.serialization, the
-    // application plugin and jvmToolchain(21). The version is used when resolving from Maven
-    // Central; the composite includeBuild (settings.gradle.kts) takes precedence when the local
-    // katalyst checkout is present.
-    id("io.github.darkryh.katalyst") version "1.0.0-alpha02"
+    // application plugin and jvmToolchain(21). It is resolved from Maven Central.
+    id("io.github.darkryh.katalyst") version "1.0.0-alpha04"
     id("com.gradleup.shadow") version "9.4.2"
 }
-
-// Present only when the local katalyst checkout is composite-included (see settings.gradle.kts).
-// katalyst-tui is not published to Maven Central, so the embedded inspector is dev-machine-only.
-val katalystCheckout = file("$rootDir/../../../Libraries/Backend/katalyst")
 
 dependencies {
     implementation(libs.katalyst.starter.web)
@@ -18,16 +12,9 @@ dependencies {
     implementation(libs.katalyst.starter.migrations)
     implementation(libs.katalyst.starter.scheduler)
 
-    // Zero-config observability: katalyst-telemetry on the runtime classpath auto-attaches the
-    // bounded in-process telemetry layer (loopback /snapshot + /stream) that the TUI inspector
-    // reads. Opt out with -Dkatalyst.telemetry.enabled=false.
-    runtimeOnly(libs.katalyst.telemetry)
-    if (katalystCheckout.exists()) {
-        // Embedded inspector: with katalyst-tui on the runtime classpath the Dispatch TUI becomes
-        // the default console when the app runs in a real terminal; without a TTY it falls back to
-        // plain logs. Opt out with -Dkatalyst.tui.enabled=false.
-        runtimeOnly(libs.katalyst.tui)
-    }
+    // Published observability starter auto-attaches the loopback telemetry server and embedded TUI.
+    // In a non-TTY process it keeps normal logs; disable either with KATALYST_* environment flags.
+    runtimeOnly(libs.katalyst.starter.observability)
 
     // Feature modules
     implementation(project(":boshi-server:boshi-auth"))
