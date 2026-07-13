@@ -133,7 +133,8 @@ boshi:
   retention:
     messageBodyDays: ${BOSHI_RETENTION_MESSAGE_BODY_DAYS:14}
     deliveryAttemptDays: ${BOSHI_RETENTION_DELIVERY_ATTEMPT_DAYS:90}
-    permanentlyFailedDays: ${BOSHI_RETENTION_PERMANENT_FAILURE_DAYS:30}
+    # Applies to delivered, permanently failed, and canceled recipients.
+    terminalRecipientDays: ${BOSHI_RETENTION_TERMINAL_RECIPIENT_DAYS:30}
 
 # Rate Limiting Configuration
 # Uses Ktor's built-in RateLimit plugin for API protection

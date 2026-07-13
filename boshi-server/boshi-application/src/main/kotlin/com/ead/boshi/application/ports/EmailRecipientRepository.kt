@@ -18,5 +18,9 @@ interface EmailRecipientRepository {
     fun releaseExpiredLeases(nowMillis: Long): Int
     fun countByStatus(status: DeliveryStatus): Long
     fun countByProjectAndStatus(projectId: String, status: DeliveryStatus): Long
-    fun deletePermanentlyFailedBefore(beforeMillis: Long): Long
+    /**
+     * Removes recipients whose delivery can no longer progress. Keeping these
+     * records forever would make the delivery registry grow without bound.
+     */
+    fun deleteTerminalBefore(beforeMillis: Long): Long
 }

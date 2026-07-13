@@ -26,7 +26,9 @@ class DeliveryConfig(provider: ConfigProvider) : ConfigBinding {
     val retentionPolicy: RetentionPolicy = RetentionPolicy(
         messageBodyDays = provider.intOrNull("boshi.retention.messageBodyDays") ?: 14,
         deliveryAttemptDays = provider.intOrNull("boshi.retention.deliveryAttemptDays") ?: 90,
-        permanentlyFailedDays = provider.intOrNull("boshi.retention.permanentlyFailedDays") ?: 30
+        terminalRecipientDays = provider.intOrNull("boshi.retention.terminalRecipientDays")
+            ?: provider.intOrNull("boshi.retention.permanentlyFailedDays")
+            ?: 30
     )
 
     val batchSize: Int = provider.intOrNull("boshi.delivery.batchSize") ?: 100

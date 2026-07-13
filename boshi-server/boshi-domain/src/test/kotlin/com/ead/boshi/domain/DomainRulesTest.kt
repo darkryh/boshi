@@ -69,6 +69,6 @@ class DomainRulesTest {
         assertThrows<IllegalArgumentException> { RetryPolicy(maxDelaySeconds = 1, initialDelaySeconds = 2) }
         assertThrows<IllegalArgumentException> { RetentionPolicy(messageBodyDays = 0) }
         assertThrows<IllegalArgumentException> { RetentionPolicy(deliveryAttemptDays = 0) }
-        assertThrows<IllegalArgumentException> { RetentionPolicy(permanentlyFailedDays = 0) }
+        assertThrows<IllegalArgumentException> { RetentionPolicy(terminalRecipientDays = 0) }
     }
 }

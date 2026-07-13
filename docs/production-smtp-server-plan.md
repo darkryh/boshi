@@ -404,7 +404,7 @@ boshi:
   retention:
     messageBodyDays: 14
     deliveryAttemptDays: 90
-    permanentlyFailedDays: 30
+    terminalRecipientDays: 30
 
   scheduler:
     queuedDeliveryCron: "0 * * * * ?"
