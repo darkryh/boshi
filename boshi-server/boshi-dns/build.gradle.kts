@@ -6,7 +6,7 @@ dependencies {
     implementation(libs.katalyst.starter.core)
     implementation(project(":boshi-server:boshi-domain"))
     implementation(project(":boshi-server:boshi-application"))
-    implementation("dnsjava:dnsjava:3.5.2")
+    implementation("dnsjava:dnsjava:3.6.5")
 
     testImplementation(libs.katalyst.starter.test)
     testImplementation(libs.kotest.runner.junit5)
