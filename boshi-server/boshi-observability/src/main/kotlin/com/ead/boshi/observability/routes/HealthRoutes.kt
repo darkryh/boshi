@@ -1,8 +1,7 @@
 package com.ead.boshi.observability.routes
 
-import io.github.darkryh.katalyst.config.provider.booleanOrNull
-import io.github.darkryh.katalyst.config.provider.stringOrNull
-import io.github.darkryh.katalyst.core.config.ConfigProvider
+import com.ead.boshi.observability.ReadinessInspection
+import com.ead.boshi.observability.ReadinessService
 import io.github.darkryh.katalyst.ktor.builder.katalystRouting
 import io.github.darkryh.katalyst.ktor.extension.ktInject
 import io.ktor.http.HttpStatusCode
@@ -13,51 +12,46 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class HealthResponse(
-    val status: String
+    val status: String,
+    val revision: String = System.getenv("BOSHI_RELEASE_SHA") ?: "unknown"
 )
 
 @Serializable
 data class ProductionReadinessResponse(
     val status: String,
-    val failures: List<String>
+    val failures: List<String>,
+    val components: Map<String, String>,
+    val revision: String,
+    val artifactSha256: String
 )
 
 fun Route.healthRoutes() = katalystRouting {
-    val config by ktInject<ConfigProvider>()
+    val readiness by ktInject<ReadinessService>()
 
     get("/health") {
         call.respond(HealthResponse("UP"))
     }
 
     get("/ready") {
-        call.respond(HealthResponse("READY"))
+        call.respondInspection(readiness.inspect(production = false))
     }
 
     get("/ready/production") {
-        val failures = productionReadinessFailures(config)
-        if (failures.isEmpty()) {
-            call.respond(ProductionReadinessResponse("READY", emptyList()))
-        } else {
-            call.respond(HttpStatusCode.ServiceUnavailable, ProductionReadinessResponse("NOT_READY", failures))
-        }
+        call.respondInspection(readiness.inspect(production = true))
     }
 }
 
-private fun productionReadinessFailures(config: ConfigProvider): List<String> = buildList {
-    if ((config.stringOrNull("boshi.auth.apiKey") ?: "12345") == "12345") {
-        add("boshi.auth.apiKey must not use the default development value")
-    }
-    if ((config.stringOrNull("boshi.smtp.localHostname") ?: "mail.boshi.local") == "mail.boshi.local") {
-        add("boshi.smtp.localHostname must be a real production hostname")
-    }
-    val dkimEnabled = config.booleanOrNull("boshi.dkim.enabled") ?: false
-    if (dkimEnabled && config.stringOrNull("boshi.dkim.defaultSelector").isNullOrBlank()) {
-        add("boshi.dkim.defaultSelector is required when DKIM is enabled")
-    }
-    if (dkimEnabled && config.stringOrNull("boshi.dkim.domain").isNullOrBlank()) {
-        add("boshi.dkim.domain is required when DKIM is enabled")
-    }
-    if (dkimEnabled && config.stringOrNull("boshi.dkim.privateKeyBase64").isNullOrBlank()) {
-        add("boshi.dkim.privateKeyBase64 is required when DKIM is enabled")
+private suspend fun io.ktor.server.application.ApplicationCall.respondInspection(inspection: ReadinessInspection) {
+    val response = ProductionReadinessResponse(
+        status = if (inspection.ready) "READY" else "NOT_READY",
+        failures = inspection.failures,
+        components = inspection.components,
+        revision = inspection.releaseRevision,
+        artifactSha256 = inspection.artifactSha256
+    )
+    if (inspection.ready) {
+        respond(response)
+    } else {
+        respond(HttpStatusCode.ServiceUnavailable, response)
     }
 }

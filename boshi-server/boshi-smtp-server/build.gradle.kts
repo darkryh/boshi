@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     implementation(libs.katalyst.starter.core)
+    implementation(libs.katalyst.starter.web)
     implementation(project(":boshi-server:boshi-application"))
     implementation(project(":boshi-server:boshi-domain"))
 
