@@ -1,7 +1,7 @@
 [versions]
 # Core toolchain shared across all module
 kotlin = "2.4.0"
-katalyst = "1.0.0-alpha02"
+katalyst = "1.0.0-alpha04"
 kotest = "5.8.1"
 mockk = "1.13.10"
 jakartaMail = "2.1.3"
@@ -22,19 +22,15 @@ greenmail = { module = "com.icegreen:greenmail", version.ref = "greenmail" }
 
 # --- Katalyst Framework ---
 katalyst-bom = { module = "io.github.darkryh.katalyst:katalyst-bom", version.ref = "katalyst" }
-katalyst-starter-core = { module = "io.github.darkryh.katalyst:katalyst-starter-core", version.ref = "katalyst" }
-katalyst-starter-web = { module = "io.github.darkryh.katalyst:katalyst-starter-web", version.ref = "katalyst" }
-# Since alpha02 starter-web no longer bundles a Ktor engine; exactly one engine starter is required.
-katalyst-starter-engine-netty = { module = "io.github.darkryh.katalyst:katalyst-starter-engine-netty", version.ref = "katalyst" }
-katalyst-starter-persistence = { module = "io.github.darkryh.katalyst:katalyst-starter-persistence", version.ref = "katalyst" }
-katalyst-starter-migrations = { module = "io.github.darkryh.katalyst:katalyst-starter-migrations", version.ref = "katalyst" }
-katalyst-starter-scheduler = { module = "io.github.darkryh.katalyst:katalyst-starter-scheduler", version.ref = "katalyst" }
-katalyst-starter-test = { module = "io.github.darkryh.katalyst:katalyst-starter-test", version.ref = "katalyst" }
-# Bounded in-process observability layer (loopback /snapshot + /stream) read by the TUI inspector.
-katalyst-telemetry = { module = "io.github.darkryh.katalyst:katalyst-telemetry", version.ref = "katalyst" }
-# Embedded terminal inspector. NOT published to Maven Central (it is a runnable app, not a
-# library) — resolves only through the composite includeBuild of the local katalyst checkout.
-katalyst-tui = { module = "io.github.darkryh.katalyst:katalyst-tui", version.ref = "katalyst" }
+katalyst-starter-core = { module = "io.github.darkryh.katalyst:katalyst-starter-core" }
+katalyst-starter-web = { module = "io.github.darkryh.katalyst:katalyst-starter-web" }
+# Starter-web is engine-agnostic; exactly one engine starter is required.
+katalyst-starter-engine-netty = { module = "io.github.darkryh.katalyst:katalyst-starter-engine-netty" }
+katalyst-starter-persistence = { module = "io.github.darkryh.katalyst:katalyst-starter-persistence" }
+katalyst-starter-migrations = { module = "io.github.darkryh.katalyst:katalyst-starter-migrations" }
+katalyst-starter-scheduler = { module = "io.github.darkryh.katalyst:katalyst-starter-scheduler" }
+katalyst-starter-observability = { module = "io.github.darkryh.katalyst:katalyst-starter-observability" }
+katalyst-starter-test = { module = "io.github.darkryh.katalyst:katalyst-starter-test" }
 
 [plugins]
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
