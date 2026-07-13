@@ -75,9 +75,11 @@ jobs:
           [[ ${#jars[@]} -eq 1 ]] || { echo "Expected exactly one fat JAR, found ${#jars[@]}" >&2; exit 1; }
           install -d -m 0755 dist
           install -m 0644 "${jars[0]}" dist/boshi-server.jar
-          sha256sum dist/boshi-server.jar | tee dist/boshi-server.jar.sha256
+          artifact_sha="$(sha256sum dist/boshi-server.jar | awk '{print $1}')"
+          printf '%s  %s\n' "$artifact_sha" boshi-server.jar | tee dist/boshi-server.jar.sha256
           printf '%s\n' "$GITHUB_SHA" > dist/release-revision.txt
-          echo "sha256=$(awk '{print $1}' dist/boshi-server.jar.sha256)" >> "$GITHUB_OUTPUT"
+          (cd dist && sha256sum --check boshi-server.jar.sha256)
+          echo "sha256=$artifact_sha" >> "$GITHUB_OUTPUT"
 
       - name: Upload tested artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
