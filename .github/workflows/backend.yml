@@ -53,6 +53,17 @@ jobs:
       - name: Clean build and complete test suite
         run: ./gradlew --no-daemon --console=plain clean build
 
+      - name: Upload failed test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: boshi-test-failure-${{ github.sha }}
+          path: |
+            boshi-server/**/build/test-results/test
+            boshi-server/**/build/reports/tests/test
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Assert no JUnit test was skipped
         run: ./scripts/ci/assert-junit-no-skips.sh
 
