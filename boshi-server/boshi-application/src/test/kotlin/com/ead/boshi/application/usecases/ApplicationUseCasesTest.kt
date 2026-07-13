@@ -78,7 +78,7 @@ class ApplicationUseCasesTest {
                 "boshi.delivery.perDomainTemporaryFailurePauseSeconds" to 60,
                 "boshi.retention.messageBodyDays" to 3,
                 "boshi.retention.deliveryAttemptDays" to 7,
-                "boshi.retention.permanentlyFailedDays" to 5
+                "boshi.retention.terminalRecipientDays" to 5
             ))
         }
         messages = env.get()
@@ -328,7 +328,7 @@ class ApplicationUseCasesTest {
 
         assertEquals(1, result.expiredMessages)
         assertEquals(2, result.expiredAttempts)
-        assertEquals(3, result.expiredPermanentFailures)
+        assertEquals(3, result.expiredTerminalRecipients)
         assertEquals(4, result.expiredMxRecords)
         assertTrue(messages.lastDeleteBefore < clock.now)
     }
@@ -463,7 +463,7 @@ class FakeEmailRecipientRepository : EmailRecipientRepository, Component {
     override fun countByStatus(status: DeliveryStatus): Long = items.count { it.status == status }.toLong()
     override fun countByProjectAndStatus(projectId: String, status: DeliveryStatus): Long =
         items.count { it.projectId == projectId && it.status == status }.toLong()
-    override fun deletePermanentlyFailedBefore(beforeMillis: Long): Long = 3
+    override fun deleteTerminalBefore(beforeMillis: Long): Long = 3
 }
 
 class FakeSuppressionRepository : SuppressionRepository, Component {

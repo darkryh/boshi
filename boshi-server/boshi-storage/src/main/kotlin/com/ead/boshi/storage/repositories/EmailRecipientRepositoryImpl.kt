@@ -110,9 +110,9 @@ class EmailRecipientRepositoryImpl(
             }
             .count()
 
-    override fun deletePermanentlyFailedBefore(beforeMillis: Long): Long =
+    override fun deleteTerminalBefore(beforeMillis: Long): Long =
         EmailRecipientsTable.deleteWhere {
-            (EmailRecipientsTable.status eq DeliveryStatus.PermanentlyFailed.name) and
+            (EmailRecipientsTable.status inList DeliveryStatus.entries.filter { it.isTerminal }.map { it.name }) and
                 (EmailRecipientsTable.updatedAtMillis lessEq beforeMillis)
         }.toLong()
 

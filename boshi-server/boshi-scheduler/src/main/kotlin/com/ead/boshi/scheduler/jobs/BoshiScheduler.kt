@@ -16,12 +16,12 @@ class BoshiScheduler(
     private val scheduler = requireScheduler()
 
     fun deliveryJobs() = scheduler.jobs {
-        cron("boshi.scheduler.delivery.queued", "0 * * * * ?") {
+        cron("boshi.scheduler.delivery.queued", "*/20 * * * * ?") {
             val result = processQueuedDeliveries.execute()
             logger.info("Queued delivery job completed: {}", result)
         }
 
-        cron("boshi.scheduler.delivery.retry", "0 */5 * * * ?") {
+        cron("boshi.scheduler.delivery.retry", "0 * * * * ?") {
             val result = retryFailedDeliveries.execute()
             logger.info("Retry delivery job completed: {}", result)
         }

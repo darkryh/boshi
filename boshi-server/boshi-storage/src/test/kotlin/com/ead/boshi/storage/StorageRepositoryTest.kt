@@ -226,12 +226,16 @@ class StorageRepositoryTest {
         tx.transaction {
             messages.save(sampleMessage(expiresAt = 1_000L))
             val recipient = recipients.save(sampleRecipient(status = DeliveryStatus.PermanentlyFailed, nextAttempt = null))
+            recipients.save(sampleRecipient(email = "delivered@example.com", status = DeliveryStatus.Delivered, nextAttempt = null))
+            recipients.save(sampleRecipient(email = "cancelled@example.com", status = DeliveryStatus.Cancelled, nextAttempt = null))
+            recipients.save(sampleRecipient(email = "queued@example.com", status = DeliveryStatus.Queued, nextAttempt = 3_000L))
             attempts.save(sampleAttempt(recipient.id!!, finishedAt = 1_000L))
             mxRecords.saveAll(listOf(MxRecord(domain = "expired.com", host = "mx.expired.com", priority = 10, resolvedAtMillis = 1L, expiresAtMillis = 1_000L)))
 
             assertEquals(1, messages.deleteExpiredBefore(2_000L))
             assertEquals(1, attempts.deleteFinishedBefore(2_000L))
-            assertEquals(1, recipients.deletePermanentlyFailedBefore(2_000L))
+            assertEquals(3, recipients.deleteTerminalBefore(2_000L))
+            assertEquals(1, recipients.countByStatus(DeliveryStatus.Queued))
             assertEquals(1, mxRecords.deleteExpiredBefore(2_000L))
         }
     }

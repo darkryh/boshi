@@ -11,7 +11,7 @@ import io.github.darkryh.katalyst.core.component.Service
 data class CleanupResult(
     val expiredMessages: Long,
     val expiredAttempts: Long,
-    val expiredPermanentFailures: Long,
+    val expiredTerminalRecipients: Long,
     val expiredMxRecords: Long
 )
 
@@ -29,7 +29,7 @@ class CleanupExpiredDataUseCase(
         CleanupResult(
             expiredMessages = messageRepository.deleteExpiredBefore(now - retention.messageBodyDays.daysToMillis()),
             expiredAttempts = attemptRepository.deleteFinishedBefore(now - retention.deliveryAttemptDays.daysToMillis()),
-            expiredPermanentFailures = recipientRepository.deletePermanentlyFailedBefore(now - retention.permanentlyFailedDays.daysToMillis()),
+            expiredTerminalRecipients = recipientRepository.deleteTerminalBefore(now - retention.terminalRecipientDays.daysToMillis()),
             expiredMxRecords = mxRecordRepository.deleteExpiredBefore(now)
         )
     }
