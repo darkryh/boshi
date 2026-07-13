@@ -30,5 +30,8 @@ fun main(args: Array<String>) = katalystApplication(args) {
 
     // Step 4: Scan packages for components
     scanPackages("com.ead.boshi")
-    schema { createMissing() }
+    // Production DDL is migration-owned. Katalyst executes blocking migrations before this
+    // validation step, then refuses to serve traffic when the live schema still drifts from the
+    // discovered Exposed tables.
+    schema { validateOnStartup() }
 }

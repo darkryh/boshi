@@ -1,0 +1,153 @@
+name: Boshi Backend CI and Deployment
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy this revision after validation.
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boshi-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  JAVA_VERSION: "21"
+
+jobs:
+  validate:
+    name: Build, PostgreSQL integration, and deploy-contract tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5.5.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
+
+      - name: Require Docker for PostgreSQL integration tests
+        run: docker info
+
+      - name: Validate shell scripts
+        run: |
+          shellcheck ops/deploy/*.sh scripts/ci/*.sh
+          bash -n ops/deploy/*.sh scripts/ci/*.sh
+          ./scripts/ci/test-deploy-scripts.sh
+
+      - name: Clean build and complete test suite
+        run: ./gradlew --no-daemon --console=plain clean build
+
+      - name: Assert no JUnit test was skipped
+        run: ./scripts/ci/assert-junit-no-skips.sh
+
+      - name: Assemble immutable deployment artifact
+        id: artifact
+        run: |
+          set -Eeuo pipefail
+          mapfile -t jars < <(find boshi-server/boshi-app/build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-plain.jar')
+          [[ ${#jars[@]} -eq 1 ]] || { echo "Expected exactly one fat JAR, found ${#jars[@]}" >&2; exit 1; }
+          install -d -m 0755 dist
+          install -m 0644 "${jars[0]}" dist/boshi-server.jar
+          sha256sum dist/boshi-server.jar | tee dist/boshi-server.jar.sha256
+          printf '%s\n' "$GITHUB_SHA" > dist/release-revision.txt
+          echo "sha256=$(awk '{print $1}' dist/boshi-server.jar.sha256)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload tested artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: boshi-backend-${{ github.sha }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  deploy:
+    name: Deploy tested bytes to the private production host
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: validate
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy)
+    environment: production
+    concurrency:
+      group: boshi-production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Checkout deployment scripts
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Download exact tested artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: boshi-backend-${{ github.sha }}
+          path: dist
+
+      - name: Verify artifact handoff
+        run: |
+          set -Eeuo pipefail
+          cd dist
+          sha256sum --check boshi-server.jar.sha256
+          [[ "$(cat release-revision.txt)" == "$GITHUB_SHA" ]]
+
+      - name: Deploy with health gate and automatic rollback
+        env:
+          DEPLOY_HOST: ${{ secrets.BOSHI_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.BOSHI_DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.BOSHI_DEPLOY_PORT }}
+          DEPLOY_KEY: ${{ secrets.BOSHI_DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.BOSHI_DEPLOY_KNOWN_HOSTS }}
+          REQUIRE_SMTP: ${{ vars.BOSHI_REQUIRE_SMTP || 'false' }}
+        run: |
+          set -Eeuo pipefail
+          : "${DEPLOY_HOST:?missing BOSHI_DEPLOY_HOST}"
+          : "${DEPLOY_USER:?missing BOSHI_DEPLOY_USER}"
+          : "${DEPLOY_PORT:?missing BOSHI_DEPLOY_PORT}"
+          : "${DEPLOY_KEY:?missing BOSHI_DEPLOY_SSH_KEY}"
+          : "${DEPLOY_KNOWN_HOSTS:?missing BOSHI_DEPLOY_KNOWN_HOSTS}"
+
+          install -m 0700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/boshi_deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 0600 ~/.ssh/boshi_deploy_key ~/.ssh/known_hosts
+          remote_dir="/tmp/boshi-deploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          ssh_args=(-p "$DEPLOY_PORT" -i ~/.ssh/boshi_deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          cleanup() {
+            ssh "${ssh_args[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "rm -rf '$remote_dir'" >/dev/null 2>&1 || true
+            rm -f ~/.ssh/boshi_deploy_key
+          }
+          trap cleanup EXIT
+
+          ssh "${ssh_args[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "install -d -m 0700 '$remote_dir'"
+          scp -P "$DEPLOY_PORT" -i ~/.ssh/boshi_deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            dist/boshi-server.jar ops/deploy/deploy_boshi.sh \
+            "$DEPLOY_USER@$DEPLOY_HOST:$remote_dir/"
+
+          expected_sha="$(awk '{print $1}' dist/boshi-server.jar.sha256)"
+          smtp_arg=""
+          [[ "$REQUIRE_SMTP" == "true" ]] && smtp_arg="--require-smtp"
+          ssh "${ssh_args[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "chmod +x '$remote_dir/deploy_boshi.sh' && '$remote_dir/deploy_boshi.sh' --jar '$remote_dir/boshi-server.jar' --sha256 '$expected_sha' --revision '$GITHUB_SHA' $smtp_arg"
+
+          {
+            echo "### Boshi deployment"
+            echo "- Revision: \`$GITHUB_SHA\`"
+            echo "- SHA-256: \`$expected_sha\`"
+            echo "- SMTP gate required: \`$REQUIRE_SMTP\`"
+          } >> "$GITHUB_STEP_SUMMARY"

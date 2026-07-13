@@ -1,0 +1,60 @@
+name: Boshi Manual Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release directory under /opt/boshi/releases.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boshi-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Select and verify an existing release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: Checkout rollback script
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Roll back with recovery-on-failure
+        env:
+          DEPLOY_HOST: ${{ secrets.BOSHI_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.BOSHI_DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.BOSHI_DEPLOY_PORT }}
+          DEPLOY_KEY: ${{ secrets.BOSHI_DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.BOSHI_DEPLOY_KNOWN_HOSTS }}
+          REQUIRE_SMTP: ${{ vars.BOSHI_REQUIRE_SMTP || 'false' }}
+          RELEASE_ID: ${{ inputs.release }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$RELEASE_ID" =~ ^[0-9]{8}T[0-9]{6}Z_[0-9a-f]{7,12}$|^[0-9]{8}_[0-9]{6}$ ]] || {
+            echo "Invalid release identifier" >&2
+            exit 2
+          }
+          install -m 0700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/boshi_deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 0600 ~/.ssh/boshi_deploy_key ~/.ssh/known_hosts
+          remote_script="/tmp/boshi-rollback-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.sh"
+          ssh_args=(-p "$DEPLOY_PORT" -i ~/.ssh/boshi_deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          cleanup() {
+            ssh "${ssh_args[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "rm -f '$remote_script'" >/dev/null 2>&1 || true
+            rm -f ~/.ssh/boshi_deploy_key
+          }
+          trap cleanup EXIT
+          scp -P "$DEPLOY_PORT" -i ~/.ssh/boshi_deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            ops/deploy/rollback_boshi.sh "$DEPLOY_USER@$DEPLOY_HOST:$remote_script"
+          smtp_arg=""
+          [[ "$REQUIRE_SMTP" == "true" ]] && smtp_arg="--require-smtp"
+          ssh "${ssh_args[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "chmod +x '$remote_script' && '$remote_script' --release '$RELEASE_ID' $smtp_arg"
+          echo "Rolled back Boshi to \`$RELEASE_ID\`." >> "$GITHUB_STEP_SUMMARY"
