@@ -178,6 +178,13 @@ class ApiIntegrationTest {
         val ready = client.get("/ready")
         assertEquals(HttpStatusCode.OK, ready.status)
         assertTrue(ready.bodyAsText().contains("READY"))
+        assertTrue(ready.bodyAsText().contains("database"))
+        assertTrue(ready.bodyAsText().contains("scheduler"))
+        assertTrue(ready.bodyAsText().contains("smtp"))
+
+        val production = client.get("/ready/production")
+        assertEquals(HttpStatusCode.ServiceUnavailable, production.status)
+        assertTrue(production.bodyAsText().contains("configuration"))
     }
 
     private fun testDbConfig() = DatabaseConfig(

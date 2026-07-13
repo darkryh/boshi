@@ -14,7 +14,7 @@ import kotlin.concurrent.thread
 class SmtpServerRuntime(
     private val config: SmtpServerConfig,
     private val sessionHandler: SmtpSessionHandler
-) : Component {
+) : Component, AutoCloseable {
     @Volatile
     private var running = false
 
@@ -49,6 +49,8 @@ class SmtpServerRuntime(
         acceptThread?.join(1_000)
         acceptThread = null
     }
+
+    override fun close() = stop()
 
     private fun acceptLoop(serverSocket: ServerSocket) {
         while (running) {
