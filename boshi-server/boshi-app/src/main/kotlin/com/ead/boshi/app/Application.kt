@@ -1,11 +1,11 @@
 package com.ead.boshi.app
 
+import com.ead.boshi.storage.migrations.enableBoshiMigrations
 import io.github.darkryh.katalyst.config.yaml.enableYamlConfiguration
 import io.github.darkryh.katalyst.di.feature.enableServerTuning
 import io.github.darkryh.katalyst.di.katalystApplication
 import io.github.darkryh.katalyst.koin.KoinBeanEngine
 import io.github.darkryh.katalyst.ktor.engine.netty.NettyServer
-import io.github.darkryh.katalyst.migrations.extensions.enableMigrations
 import io.github.darkryh.katalyst.scheduler.enableScheduler
 
 fun main(args: Array<String>) = katalystApplication(args) {
@@ -19,7 +19,7 @@ fun main(args: Array<String>) = katalystApplication(args) {
     features {
         enableYamlConfiguration()
         enableServerTuning()        // loads ktor.deployment.* from YAML
-        enableMigrations()
+        enableBoshiMigrations()
         enableScheduler()
     }
 
@@ -30,8 +30,8 @@ fun main(args: Array<String>) = katalystApplication(args) {
 
     // Step 4: Scan packages for components
     scanPackages("com.ead.boshi")
-    // Production DDL is migration-owned. Katalyst executes blocking migrations before this
-    // validation step, then refuses to serve traffic when the live schema still drifts from the
-    // discovered Exposed tables.
-    schema { validateOnStartup() }
+    // The Boshi migration feature owns both DDL and fail-fast structural validation. Katalyst's
+    // generic Exposed validator is disabled because Exposed 1.3.0 incorrectly reports qualified
+    // PostgreSQL identity sequences as paired CREATE/DROP statements.
+    schema { none() }
 }

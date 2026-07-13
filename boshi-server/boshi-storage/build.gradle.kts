@@ -5,6 +5,7 @@ plugins {
 dependencies {
     implementation(libs.katalyst.starter.persistence)
     implementation(libs.katalyst.starter.migrations)
+    implementation(libs.exposed.migration.jdbc)
 
     implementation(project(":boshi-server:boshi-domain"))
     implementation(project(":boshi-server:boshi-application"))
@@ -15,5 +16,4 @@ dependencies {
     testImplementation(libs.kotest.assertions.core)
     testImplementation(libs.mockk)
     testImplementation(libs.testcontainers.junit.jupiter)
-    testImplementation(libs.exposed.migration.jdbc)
 }

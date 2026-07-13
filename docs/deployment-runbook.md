@@ -37,14 +37,23 @@ verifying a host-key change through the hosting provider console.
 
 ## Database migrations
 
-Production uses Katalyst migrations followed by `schema { validateOnStartup() }`. Migration
-`1_baseline_mail_schema` records the schema that existed before migration history. It is idempotent
-for the existing host and creates the complete schema on a fresh database.
+Production uses `BoshiMigrationFeature`, an explicit catalog backed by Katalyst's checksum/history
+runner. Migration `1_baseline_mail_schema` records the schema that existed before migration history.
+It is idempotent for the existing host and creates the complete schema on a fresh database.
+
+After every migration pass, `BoshiSchemaValidator` verifies the exact PostgreSQL table and sequence
+catalog and rejects unexpected pending DDL. The generic Katalyst schema policy is set to `none()`:
+Katalyst alpha04 does not expose auto-discovered migrations through the interface queried by its
+stock migration feature, and Exposed 1.3.0 reports a false qualified-create/unqualified-drop pair
+for every correctly placed identity sequence. Boshi ignores only those known pairs after proving
+the authoritative sequence locations through `information_schema`; every other drift remains fatal.
 
 Rules:
 
 - Never edit an applied migration or its checksum.
 - Add a new migration for every change.
+- Add every new migration to `BoshiMigrationCatalog`; the real-PostgreSQL integration test executes
+  that same catalog and validator.
 - Use expand/contract changes so the previous JAR remains compatible after a code rollback.
 - A JAR rollback never reverses database writes or schema migrations.
 - Destructive contract migrations ship only after all runnable retained releases no longer depend
