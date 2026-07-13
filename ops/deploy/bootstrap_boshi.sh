@@ -14,6 +14,38 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 id "$DEPLOY_USER" >/dev/null 2>&1 || { echo "Deploy user does not exist: $DEPLOY_USER" >&2; exit 1; }
 [[ -f "$SCRIPT_DIR/boshi_db_backup.sh" ]] || { echo "boshi_db_backup.sh must accompany bootstrap_boshi.sh" >&2; exit 1; }
+command -v openssl >/dev/null || { echo "openssl is required" >&2; exit 1; }
+
+ensure_secret() {
+  local name="$1"
+  local insecure_default="$2"
+  local prefix="$3"
+  local current=""
+  local generated=""
+  local temporary=""
+
+  current="$(sed -n "s/^${name}=//p" "$ENV_FILE" | tail -n 1)"
+  if [[ -n "$current" && "$current" != "$insecure_default" ]]; then
+    echo "SECRET_OK name=$name action=preserved"
+    return 0
+  fi
+
+  generated="${prefix}$(openssl rand -hex 32)"
+  temporary="$(mktemp)"
+  awk -v name="$name" -v value="$generated" '
+    BEGIN { replaced = 0 }
+    index($0, name "=") == 1 {
+      if (!replaced) print name "=" value
+      replaced = 1
+      next
+    }
+    { print }
+    END { if (!replaced) print name "=" value }
+  ' "$ENV_FILE" >"$temporary"
+  install -o root -g root -m 0600 "$temporary" "$ENV_FILE"
+  rm -f "$temporary"
+  echo "SECRET_OK name=$name action=generated"
+}
 
 echo "==> Preparing release layout"
 install -d -m 0750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$APP_ROOT" "$RELEASES_DIR" "$APP_ROOT/state"
@@ -92,6 +124,7 @@ chmod 0644 "/etc/systemd/system/$SERVICE_NAME"
 echo "==> Locking secrets and installing scoped sudo policy"
 chown root:root "$ENV_FILE"
 chmod 0600 "$ENV_FILE"
+ensure_secret BOSHI_ADMIN_API_KEY admin-dev-key boshi_admin_
 cat >/etc/sudoers.d/boshi-deploy <<SUDOERS
 # Managed by bootstrap_boshi.sh. The deploy account may only control Boshi and run the fixed backup helper.
 $DEPLOY_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart $SERVICE_NAME, /usr/bin/systemctl start $SERVICE_NAME, /usr/bin/systemctl stop $SERVICE_NAME, /usr/local/sbin/boshi-db-backup

@@ -74,8 +74,10 @@ ssh -t xtory 'sudo bash /tmp/bootstrap_boshi.sh'
 
 The bootstrap is idempotent. It installs the hardened systemd unit, the fixed-function backup
 helper, scoped sudo permissions, release metadata for the existing baseline, memory limits, and the
-`CAP_NET_BIND_SERVICE` capability needed if inbound SMTP binds port 25. It verifies a database dump
-before restarting the existing service.
+`CAP_NET_BIND_SERVICE` capability needed if inbound SMTP binds port 25. If `BOSHI_ADMIN_API_KEY` is
+missing or still `admin-dev-key`, it writes a random 256-bit root-only value without printing it;
+an existing non-default value is preserved. It verifies a database dump before restarting the
+existing service.
 
 ## Normal operation
 
