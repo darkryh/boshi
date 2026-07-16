@@ -53,6 +53,11 @@ tasks.shadowJar {
     exclude("META-INF/proguard/**")
     exclude("META-INF/versions/**")
     exclude("**/module-info.class")
+    // dnsjava's JVM-wide resolver (JEP 418) is a Java-18 multi-release class stripped
+    // by the versions/** exclude above; its ServiceLoader registration must be stripped
+    // with it, or every first InetAddress lookup throws ServiceConfigurationError.
+    // Boshi resolves MX records through dnsjava's Lookup API directly, not this SPI.
+    exclude("META-INF/services/java.net.spi.InetAddressResolverProvider")
 
     // Manifest configuration
     manifest {
