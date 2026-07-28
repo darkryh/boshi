@@ -1,17 +1,39 @@
+# Scoped for a PROJECT: an application has no downstream consumers, so a toolchain bump is not a
+# special risk class. Grouping follows the deployable unit instead (the same axis Xtory uses for
+# its frontend/backend split) — Boshi ships one backend, so one group covers it.
+# Monthly, so at most 2 pull requests per month reach CI.
 version: 2
 updates:
-  - package-ecosystem: github-actions
-    directory: /
+  - package-ecosystem: gradle
+    directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly # Dependabot runs monthly updates on the 1st.
+      time: "06:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 1
+    rebase-strategy: disabled # An automatic rebase re-runs CI; rebase by hand when merging.
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "deps"
+    groups:
+      backend-dependencies:
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 1
+    rebase-strategy: disabled
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "ci"
     groups:
       github-actions:
-        patterns: ["*"]
-
-  - package-ecosystem: gradle
-    directory: /
-    schedule:
-      interval: weekly
-    groups:
-      gradle-dependencies:
-        patterns: ["*"]
+        patterns:
+          - "*"
