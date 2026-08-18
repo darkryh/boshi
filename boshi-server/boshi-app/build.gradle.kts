@@ -1,7 +1,7 @@
 plugins {
     // The single Katalyst consumer plugin applies Kotlin JVM, kotlinx.serialization, the
     // application plugin and jvmToolchain(21). It is resolved from Maven Central.
-    id("io.github.darkryh.katalyst") version "1.0.0-alpha04"
+    id("io.github.darkryh.katalyst") version "1.0.0-alpha11"
     id("com.gradleup.shadow") version "9.5.1"
 }
 
