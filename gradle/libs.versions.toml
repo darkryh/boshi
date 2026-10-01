@@ -1,16 +1,16 @@
 [versions]
 # Core toolchain shared across all module
-kotlin = "2.4.0"
-katalyst = "1.0.0-alpha11"
-kotest = "6.2.2"
+kotlin = "2.4.20"
+katalyst = "1.0.0-beta05"
+kotest = "6.2.5"
 mockk = "1.14.11"
 jakartaMail = "2.1.5"
 angusMail = "2.0.5"
 utilsMailDkim = "3.3.0"
-apacheMime4j = "0.8.14"
-greenmail = "2.1.9"
+apacheMime4j = "0.8.15"
+greenmail = "2.1.14"
 testcontainers = "1.21.4"
-exposed = "1.3.1"
+exposed = "1.5.0"
 
 [libraries]
 kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
