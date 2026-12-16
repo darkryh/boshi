@@ -1,6 +1,8 @@
 package com.ead.playground
 
 import com.ead.boshi.domain.EmailAddress
+import com.ead.boshi.dns.config.DnsConfig
+import com.ead.boshi.dns.resolver.DnsJavaMxLookupClient
 import com.ead.boshi.smtp.transport.Outbound
 import io.github.darkryh.katalyst.config.yaml.enableYamlConfiguration
 import io.github.darkryh.katalyst.di.feature.enableServerTuning
@@ -29,6 +31,11 @@ import kotlinx.serialization.json.*
 internal fun required(name: String) = requireNotNull(System.getenv(name)?.takeIf(String::isNotBlank)) { "Set $name" }
 
 fun main(args: Array<String>) {
+    if (args.contentEquals(arrayOf("--check-mx"))) {
+        val lookup = DnsJavaMxLookupClient(DnsConfig(servers = required("DNS_SERVERS")))
+        lookup.lookup(required("BOSHI_MX_DOMAIN")).forEach { println("${it.priority} ${it.host}") }
+        return
+    }
     Outbound.start()
     if (!Outbound.sink) {
         required("DEMO_CHALLENGE_SECRET")
