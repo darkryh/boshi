@@ -1,0 +1,31 @@
+[Unit]
+Description=Boshi native %i
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=boshi-%i
+Group=boshi-%i
+WorkingDirectory=/opt/boshi-%i
+EnvironmentFile=/etc/boshi/%i.env
+EnvironmentFile=/opt/boshi-%i/current/release.env
+ExecStart=/opt/boshi-%i/current/server
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

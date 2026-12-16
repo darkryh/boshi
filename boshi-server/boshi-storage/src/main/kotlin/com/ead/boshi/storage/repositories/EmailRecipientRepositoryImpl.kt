@@ -36,7 +36,7 @@ class EmailRecipientRepositoryImpl(
         recordRepository.save(recipient.toRecord()).toDomain()
 
     override fun saveAll(recipients: List<EmailRecipient>): List<EmailRecipient> =
-        recipients.map { save(it) }
+        recordRepository.saveAll(recipients.map { it.toRecord() }).map { it.toDomain() }
 
     override fun findByMessageId(messageId: MessageId): List<EmailRecipient> =
         EmailRecipientsTable.selectAll()
@@ -155,17 +155,9 @@ class EmailRecipientRepositoryImpl(
                 it[updatedAtMillis] = nowMillis
             }
             if (updated == 1) {
-                findById(id)?.let(claimed::add)
+                recordRepository.findById(id)?.toDomain()?.let(claimed::add)
             }
         }
         return claimed
     }
-
-    private fun findById(id: Long): EmailRecipient? =
-        EmailRecipientsTable.selectAll()
-            .where { EmailRecipientsTable.id eq id }
-            .limit(1)
-            .firstOrNull()
-            ?.let(recordRepository::map)
-            ?.toDomain()
 }

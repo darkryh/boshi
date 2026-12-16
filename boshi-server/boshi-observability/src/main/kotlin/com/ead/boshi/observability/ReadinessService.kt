@@ -48,6 +48,10 @@ class ReadinessService(
         }
         if (!schedulerReady) failures += "scheduler heartbeat is stale or its latest execution failed"
 
+        val outbound = com.ead.boshi.application.DeliveryGate.ready
+        components["outbound"] = if (outbound) "READY" else "NOT_READY"
+        if (!outbound) failures += "outbound SMTP unavailable"
+
         val smtpReady = !smtpConfig.enabled || smtpRuntime.isRunning
         components["smtp"] = when {
             !smtpConfig.enabled -> "DISABLED"

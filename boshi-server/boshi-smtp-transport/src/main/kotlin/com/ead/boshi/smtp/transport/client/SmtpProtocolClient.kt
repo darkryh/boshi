@@ -32,7 +32,8 @@ data class SmtpSendRequest(
     val htmlBody: String,
     val textBody: String?,
     val messageId: String,
-    val mimeData: ByteArray? = null
+    val mimeData: ByteArray? = null,
+    val address: java.net.InetAddress? = null
 )
 
 data class SmtpSendResult(
@@ -45,19 +46,39 @@ data class SmtpSendResult(
 class SmtpProtocolClient(
     private val config: SmtpTransportConfig
 ) : Component {
-    fun send(request: SmtpSendRequest): SmtpSendResult {
-        val implicitTls = request.tlsMode == TlsMode.Implicit
-        val socket = if (implicitTls) {
-            (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket()
-        } else {
-            Socket()
-        }
+    fun send(request: SmtpSendRequest): SmtpSendResult =
+        exchange(request.host, request.port, request.tlsMode, request)
 
+    // A probe cannot submit a message. It stops after negotiating the session.
+    fun probe(host: String, port: Int, tls: Boolean): Boolean =
+        exchange(host, port, if (tls) TlsMode.StartTls else TlsMode.None, null).success
+
+    private fun exchange(host: String, port: Int, mode: TlsMode, request: SmtpSendRequest?): SmtpSendResult {
+        val socket = Socket()
+        // A socket read timeout alone cannot stop a peer that trickles partial replies.
+        val deadline = Thread.startVirtualThread {
+            try {
+                Thread.sleep(if (request == null) 10_000L else 60_000L)
+                socket.close()
+            } catch (_: InterruptedException) {
+                // Normal completion cancels the deadline.
+            }
+        }
         return try {
             socket.soTimeout = config.readTimeoutSeconds * 1000
-            socket.connect(InetSocketAddress(request.host, request.port), config.connectTimeoutSeconds * 1000)
+            val endpoint = request?.address?.let { InetSocketAddress(it, port) }
+                ?: InetSocketAddress(host, port)
+            socket.connect(endpoint, config.connectTimeoutSeconds * 1000)
 
-            var activeSocket = socket
+            fun secureSocket(): Socket {
+                val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                val tls = factory.createSocket(socket, host, port, true) as javax.net.ssl.SSLSocket
+                tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                tls.startHandshake()
+                return tls
+            }
+
+            var activeSocket = if (mode == TlsMode.Implicit) secureSocket() else socket
             var reader = BufferedReader(InputStreamReader(activeSocket.inputStream))
             var writer = BufferedWriter(OutputStreamWriter(activeSocket.outputStream))
 
@@ -67,17 +88,20 @@ class SmtpProtocolClient(
             var ehlo = sendCommand(reader, writer, "EHLO ${config.localHostname}")
             if (ehlo.code !in 200..299) return failure(ehlo)
 
-            if (request.tlsMode == TlsMode.StartTls) {
+            if (mode == TlsMode.StartTls) {
                 val startTls = sendCommand(reader, writer, "STARTTLS")
                 if (startTls.code != 220) return failure(startTls)
 
-                val sslSocket = (SSLSocketFactory.getDefault() as SSLSocketFactory)
-                    .createSocket(activeSocket, request.host, request.port, true)
-                activeSocket = sslSocket
+                activeSocket = secureSocket()
                 reader = BufferedReader(InputStreamReader(activeSocket.inputStream))
                 writer = BufferedWriter(OutputStreamWriter(activeSocket.outputStream))
                 ehlo = sendCommand(reader, writer, "EHLO ${config.localHostname}")
                 if (ehlo.code !in 200..299) return failure(ehlo)
+            }
+
+            if (request == null) {
+                sendCommand(reader, writer, "QUIT")
+                return SmtpSendResult(true, ehlo, null, null)
             }
 
             if (request.username.isNotBlank() && request.password.isNotBlank()) {
@@ -99,14 +123,24 @@ class SmtpProtocolClient(
             val accepted = sendCommand(reader, writer, ".")
             if (accepted.code !in 200..299) return failure(accepted)
 
-            runCatching { sendCommand(reader, writer, "QUIT") }
+            // DATA has been accepted. A disconnect during QUIT must never trigger a retry.
+            try {
+                sendCommand(reader, writer, "QUIT")
+            } catch (_: Exception) {
+                // Delivery is already complete.
+            }
             SmtpSendResult(success = true, reply = accepted, failureKind = null, errorMessage = null)
         } catch (error: SocketTimeoutException) {
             SmtpSendResult(false, null, DeliveryFailureKind.Timeout, error.message)
         } catch (error: Exception) {
             SmtpSendResult(false, null, DeliveryFailureKind.ConnectionFailure, error.message)
         } finally {
-            runCatching { socket.close() }
+            deadline.interrupt()
+            try {
+                socket.close()
+            } catch (_: java.io.IOException) {
+                // Preserve the original delivery outcome.
+            }
         }
     }
 
@@ -138,7 +172,15 @@ class SmtpProtocolClient(
     private fun readReply(reader: BufferedReader): SmtpReply {
         val lines = mutableListOf<String>()
         while (true) {
-            val line = reader.readLine() ?: break
+            check(lines.size < 100) { "Too many SMTP reply lines" }
+            val line = buildString {
+                while (true) {
+                    val ch = reader.read()
+                    check(ch >= 0 && length < 2048) { "Invalid SMTP reply" }
+                    if (ch == 10) break
+                    if (ch != 13) append(ch.toChar())
+                }
+            }
             lines += line
             if (line.length < 4 || line[3] != '-') break
         }

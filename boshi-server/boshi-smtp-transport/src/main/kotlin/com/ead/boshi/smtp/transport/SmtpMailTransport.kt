@@ -30,6 +30,10 @@ class SmtpMailTransport(
     override suspend fun deliver(command: DeliverEmailCommand): DeliveryTransportResult = deliverViaDirectMx(command)
 
     private suspend fun deliverViaDirectMx(command: DeliverEmailCommand): DeliveryTransportResult {
+        if (Outbound.sink) {
+            return smtpClient.send(command.toSmtpRequest("127.0.0.1", Outbound.port, TlsMode.None, "", ""))
+                .toTransportResult(DeliveryMode.DirectMx, "127.0.0.1", 0, Outbound.port)
+        }
         val records = runCatching { mxResolver.resolve(command.recipient.recipient.domain) }
             .getOrElse {
                 return DeliveryTransportResult(

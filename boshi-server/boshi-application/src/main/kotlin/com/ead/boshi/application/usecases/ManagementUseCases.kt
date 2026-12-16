@@ -51,7 +51,7 @@ class CreateProjectUseCase(
     private val projectRepository: ProjectRepository,
     private val clock: Clock
 ) : Service {
-    suspend fun execute(command: CreateProjectCommand): ProjectResult = transactionManager.transaction {
+    suspend fun execute(command: CreateProjectCommand): ProjectResult = transaction {
         require(projectRepository.findByProjectKey(command.projectKey) == null) {
             "Project already exists: ${command.projectKey}"
         }
@@ -80,7 +80,7 @@ class CreateProjectApiKeyUseCase(
     private val apiKeyRepository: ProjectApiKeyRepository,
     private val clock: Clock
 ) : Service {
-    suspend fun execute(command: CreateProjectApiKeyCommand): CreatedProjectApiKeyResult = transactionManager.transaction {
+    suspend fun execute(command: CreateProjectApiKeyCommand): CreatedProjectApiKeyResult = transaction {
         val project = projectRepository.findByProjectId(command.projectId)
             ?: throw IllegalArgumentException("Project not found: ${command.projectId}")
         require(project.status == ProjectStatus.Active) { "Project is not active" }

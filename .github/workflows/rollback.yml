@@ -3,8 +3,13 @@ name: Boshi Manual Rollback
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: Release family
+        required: true
+        type: choice
+        options: [demo, app, legacy]
       release:
-        description: Release directory under /opt/boshi/releases.
+        description: Native Git SHA (40 hex digits) or legacy JAR release ID.
         required: true
         type: string
 
@@ -12,11 +17,37 @@ permissions:
   contents: read
 
 concurrency:
-  group: boshi-production-deploy
+  group: boshi-native-${{ inputs.target }}
   cancel-in-progress: false
 
 jobs:
+  native:
+    if: github.ref == 'refs/heads/main' && (inputs.target == 'demo' || inputs.target == 'app')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: native-${{ inputs.target }}
+    steps:
+      - name: Restore and validate a previous native release
+        env:
+          MODULE: ${{ inputs.target }}
+          REVISION: ${{ inputs.release }}
+          HOST: ${{ secrets.NATIVE_HOST }}
+          PORT: ${{ secrets.NATIVE_PORT }}
+          USERNAME: ${{ secrets.NATIVE_USER }}
+          KEY: ${{ secrets.NATIVE_KEY }}
+          HOST_KEYS: ${{ secrets.NATIVE_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$HOST_KEYS" > "$RUNNER_TEMP/known_hosts"
+          # shellcheck disable=SC2029
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -i "$RUNNER_TEMP/key" -p "$PORT" "$USERNAME@$HOST" \
+            "sudo -n /usr/local/sbin/boshi-native-release $MODULE $REVISION rollback"
   rollback:
+    if: github.ref == 'refs/heads/main' && inputs.target == 'legacy'
     name: Select and verify an existing release
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -47,6 +78,7 @@ jobs:
           remote_script="/tmp/boshi-rollback-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.sh"
           ssh_args=(-p "$DEPLOY_PORT" -i ~/.ssh/boshi_deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes)
           cleanup() {
+            # shellcheck disable=SC2029
             ssh "${ssh_args[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "rm -f '$remote_script'" >/dev/null 2>&1 || true
             rm -f ~/.ssh/boshi_deploy_key
           }
@@ -55,6 +87,7 @@ jobs:
             ops/deploy/rollback_boshi.sh "$DEPLOY_USER@$DEPLOY_HOST:$remote_script"
           smtp_arg=""
           [[ "$REQUIRE_SMTP" == "true" ]] && smtp_arg="--require-smtp"
+          # shellcheck disable=SC2029
           ssh "${ssh_args[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
             "chmod +x '$remote_script' && '$remote_script' --release '$RELEASE_ID' $smtp_arg"
           echo "Rolled back Boshi to \`$RELEASE_ID\`." >> "$GITHUB_STEP_SUMMARY"

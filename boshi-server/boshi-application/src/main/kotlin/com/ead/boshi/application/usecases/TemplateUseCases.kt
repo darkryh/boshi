@@ -27,7 +27,7 @@ class CreateEmailTemplateUseCase(
     private val templateRepository: EmailTemplateRepository,
     private val clock: Clock
 ) : Service {
-    suspend fun execute(command: CreateEmailTemplateCommand): EmailTemplateResult = transactionManager.transaction {
+    suspend fun execute(command: CreateEmailTemplateCommand): EmailTemplateResult = transaction {
         require(command.projectId.isNotBlank()) { "Project ID is required" }
         require(templateRepository.findByProjectAndKey(command.projectId, command.key) == null) {
             "Template already exists: ${command.key}"

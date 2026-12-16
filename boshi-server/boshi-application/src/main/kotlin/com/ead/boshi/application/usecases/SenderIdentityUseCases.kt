@@ -24,7 +24,7 @@ class CreateSenderIdentityUseCase(
     private val senderIdentityRepository: SenderIdentityRepository,
     private val clock: Clock
 ) : Service {
-    suspend fun execute(command: CreateSenderIdentityCommand): SenderIdentityResult = transactionManager.transaction {
+    suspend fun execute(command: CreateSenderIdentityCommand): SenderIdentityResult = transaction {
         val email = command.email?.let(EmailAddress::parse)
         val domain = validateSenderIdentityInput(command.projectId, command.domain, email)
         val now = clock.nowMillis()
@@ -58,7 +58,7 @@ class ActivateSenderIdentityUseCase(
     private val senderIdentityRepository: SenderIdentityRepository,
     private val clock: Clock
 ) : Service {
-    suspend fun execute(command: ActivateSenderIdentityCommand): SenderIdentityResult = transactionManager.transaction {
+    suspend fun execute(command: ActivateSenderIdentityCommand): SenderIdentityResult = transaction {
         val email = command.email?.let(EmailAddress::parse)
         val domain = validateSenderIdentityInput(command.projectId, command.domain, email)
         val now = clock.nowMillis()

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang=en>
+<meta name="sitekey" content="local">
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Boshi · Mail playground</title>
+<link rel="stylesheet" href="/site.css">
+<script defer src="/site.js">
+</script>
+
+<header>
+<strong>
+<svg width="36" height="36" viewBox="0 0 36 36">
+<rect width="36" height="36" rx="10" fill="#145846"/>
+<path d="M6 11h24v15H6z M6 11l12 9 12-9" stroke="#f6f5ef" stroke-width="2" fill="none"/>
+</svg> Boshi</strong>
+<span class=tag>Mail playground</span>
+</header>
+<main>
+<section>
+<small>Boshi &nbsp; / &nbsp; SMTP</small>
+<h1>From here to<br>
+<em>your inbox.</em>
+</h1>
+<p>Try Boshi with a single test message. Use your own address or one you have permission to contact.</p>
+<p>Two messages per network each day.<br>Resets at midnight UTC.</p>
+</section>
+<form>
+<div class=row>
+<small>Test message</small>
+<b>
+<span id=count>2 per day</span> <i>
+</i>
+<i>
+</i>
+</b>
+</div>
+<br>
+<label for=addr>Recipient email</label>
+<input type=email id=addr required maxlength=254 placeholder="you@example.com" autocomplete=off>
+<article>
+<small>From Boshi Demo</small>
+<h2>Hello from Boshi.</h2>
+<p>This is a test message from the Boshi mail playground. No action is needed.</p>
+</article>
+<div id="challenge">
+</div>
+<button disabled id=send>Send test email &nbsp; →</button>
+<output aria-live=polite id=result>One recipient. Fixed message.</output>
+</form>
+</main>
+<footer>
+<span>Queued addresses expire within 48 hours. Suppressions use a keyed hash.</span>
+<a href="/privacy.html">Privacy &amp; opt out</a>
+</footer>
+</html>

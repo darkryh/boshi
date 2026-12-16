@@ -89,6 +89,7 @@ fun Route.emailRoutes() = katalystRouting {
 
     post("/emails") {
         val project = authenticateApiKey.execute(call.bearerToken())
+        if (!com.ead.boshi.application.DeliveryGate.ready) return@post call.respond(HttpStatusCode.ServiceUnavailable)
         val request = call.receive<SubmitEmailRequest>()
         val result = submitEmail.execute(request.toCommand(project.projectId, call.request.local.remoteHost))
         call.respond(
@@ -103,6 +104,7 @@ fun Route.emailRoutes() = katalystRouting {
 
     post("/emails/send") {
         val project = authenticateApiKey.execute(call.bearerToken())
+        if (!com.ead.boshi.application.DeliveryGate.ready) return@post call.respond(HttpStatusCode.ServiceUnavailable)
         val request = call.receive<SubmitEmailRequest>()
         val result = submitEmail.execute(request.toCommand(project.projectId, call.request.local.remoteHost))
         call.respond(

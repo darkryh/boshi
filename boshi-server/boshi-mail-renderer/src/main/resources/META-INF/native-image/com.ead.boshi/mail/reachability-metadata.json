@@ -1,0 +1,13 @@
+{
+  "resources": [
+    {"glob":"META-INF/javamail.*"},
+    {"glob":"META-INF/mailcap*"},
+    {"glob":"META-INF/mimetypes*"}
+  ],
+  "reflection": [
+    {"type":"org.eclipse.angus.mail.handlers.text_plain","allPublicConstructors":true},
+    {"type":"org.eclipse.angus.mail.handlers.text_html","allPublicConstructors":true},
+    {"type":"org.eclipse.angus.mail.handlers.multipart_mixed","allPublicConstructors":true},
+    {"type":"org.eclipse.angus.mail.handlers.message_rfc822","allPublicConstructors":true}
+  ]
+}

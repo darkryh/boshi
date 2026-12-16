@@ -31,7 +31,7 @@ class ProcessQueuedDeliveriesUseCase(
     private val clock: Clock
 ) : Service {
     suspend fun execute(): ProcessingResult {
-        val due = transactionManager.transaction {
+        val due = transaction {
             val now = clock.nowMillis()
             recipientRepository.releaseExpiredLeases(now)
             recipientRepository.claimQueuedDue(
@@ -54,7 +54,7 @@ class ProcessQueuedDeliveriesUseCase(
             attemptRepository = attemptRepository,
             mailTransport = mailTransport,
             clock = clock,
-            transaction = { block -> transactionManager.transaction { block() } }
+            transaction = { block -> transaction { block() } }
         ).process(recipients)
 }
 
@@ -69,7 +69,7 @@ class RetryFailedDeliveriesUseCase(
     private val clock: Clock
 ) : Service {
     suspend fun execute(): ProcessingResult {
-        val due = transactionManager.transaction {
+        val due = transaction {
             val now = clock.nowMillis()
             recipientRepository.releaseExpiredLeases(now)
             recipientRepository.claimRetryDue(
@@ -88,7 +88,7 @@ class RetryFailedDeliveriesUseCase(
             attemptRepository = attemptRepository,
             mailTransport = mailTransport,
             clock = clock,
-            transaction = { block -> transactionManager.transaction { block() } }
+            transaction = { block -> transaction { block() } }
         ).process(due)
     }
 }

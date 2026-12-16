@@ -20,6 +20,7 @@ class BoshiScheduler(
     fun deliveryJobs() = scheduler.jobs {
         cron("boshi.scheduler.delivery.queued", "*/20 * * * * ?") {
             monitored("boshi.scheduler.delivery.queued") {
+                if (!com.ead.boshi.application.DeliveryGate.ready) return@monitored
                 val result = processQueuedDeliveries.execute()
                 logger.info("Queued delivery job completed: {}", result)
             }
@@ -27,6 +28,7 @@ class BoshiScheduler(
 
         cron("boshi.scheduler.delivery.retry", "0 * * * * ?") {
             monitored("boshi.scheduler.delivery.retry") {
+                if (!com.ead.boshi.application.DeliveryGate.ready) return@monitored
                 val result = retryFailedDeliveries.execute()
                 logger.info("Retry delivery job completed: {}", result)
             }

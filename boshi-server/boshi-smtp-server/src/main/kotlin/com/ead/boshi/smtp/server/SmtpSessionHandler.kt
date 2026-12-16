@@ -76,6 +76,11 @@ class SmtpSessionHandler(
             }
         }
 
+        if (!com.ead.boshi.application.DeliveryGate.ready) {
+            reply(writer, 451, "delivery temporarily unavailable")
+            state.reset()
+            return
+        }
         val parsed = parseMessage(data.toString())
         val messageId = runBlocking {
             submitter.submit(

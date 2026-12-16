@@ -5,13 +5,19 @@ on:
     branches: [main]
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
     inputs:
-      deploy:
-        description: Deploy this revision after validation.
+      target:
+        description: Validate or deploy an existing release
         required: true
-        default: true
-        type: boolean
+        type: choice
+        options: [validate, demo, app]
+        default: validate
+      release:
+        description: Published tag for manual deployment (e.g. v1.2.0)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -21,18 +27,56 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  JAVA_VERSION: "21"
+  JAVA_VERSION: "25"
 
 jobs:
   validate:
-    name: Build, PostgreSQL integration, and deploy-contract tests
+    name: Validate and select release targets
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      publish: ${{ steps.plan.outputs.publish }}
+      preview: ${{ steps.plan.outputs.preview }}
+      targets: ${{ steps.plan.outputs.targets }}
+      revision: ${{ steps.plan.outputs.revision }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout exact revision
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
-      - name: Set up JDK 21
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate release policy and source revision
+        id: plan
+        env:
+          TARGET: ${{ inputs.target || 'validate' }}
+          RELEASE: ${{ inputs.release }}
+          APP_READY: ${{ vars.NATIVE_APP_READY }}
+          DEMO_READY: ${{ vars.NATIVE_DEMO_READY }}
+        run: |
+          python3 scripts/ci/test_release_plan.py
+          python3 scripts/ci/release_plan.py
+          revision=$GITHUB_SHA
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$TARGET" != validate ]]; then
+            revision=$(git rev-parse --verify "refs/tags/$RELEASE^{commit}")
+            git merge-base --is-ancestor "$revision" origin/main
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            [[ "$(git rev-parse origin/main)" == "$revision" ]] || {
+              echo "Release tags must point at the current main commit" >&2
+              exit 1
+            }
+          fi
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Scan all available Git history for secrets
+        run: |
+          docker run --rm --network none -v "$PWD:/repo:ro" \
+            zricethezav/gitleaks@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055 \
+            git --log-opts='--all' --redact --no-banner /repo
+
+      - name: Set up JDK 25
         uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5.5.0
         with:
           distribution: temurin
@@ -46,9 +90,11 @@ jobs:
 
       - name: Validate shell scripts
         run: |
-          shellcheck ops/deploy/*.sh scripts/ci/*.sh
-          bash -n ops/deploy/*.sh scripts/ci/*.sh
+          shellcheck ops/native/*.sh ops/deploy/*.sh scripts/ci/*.sh
+          for script in ops/native/*.sh ops/deploy/*.sh scripts/ci/*.sh; do bash -n "$script"; done
           ./scripts/ci/test-deploy-scripts.sh
+          ./scripts/ci/test-native-release.sh
+          ./scripts/ci/test-release-package.sh
 
       - name: Clean build and complete test suite
         run: ./gradlew --no-daemon --console=plain clean build
@@ -67,100 +113,134 @@ jobs:
       - name: Assert no JUnit test was skipped
         run: ./scripts/ci/assert-junit-no-skips.sh
 
-      - name: Assemble immutable deployment artifact
-        id: artifact
-        run: |
-          set -Eeuo pipefail
-          mapfile -t jars < <(find boshi-server/boshi-app/build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-plain.jar')
-          [[ ${#jars[@]} -eq 1 ]] || { echo "Expected exactly one fat JAR, found ${#jars[@]}" >&2; exit 1; }
-          install -d -m 0755 dist
-          install -m 0644 "${jars[0]}" dist/boshi-server.jar
-          artifact_sha="$(sha256sum dist/boshi-server.jar | awk '{print $1}')"
-          printf '%s  %s\n' "$artifact_sha" boshi-server.jar | tee dist/boshi-server.jar.sha256
-          printf '%s\n' "$GITHUB_SHA" > dist/release-revision.txt
-          (cd dist && sha256sum --check boshi-server.jar.sha256)
-          echo "sha256=$artifact_sha" >> "$GITHUB_OUTPUT"
+      - name: Validate website
+        run: node --check site/site.js
 
-      - name: Upload tested artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+  native:
+    needs: validate
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'validate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [app, demo]
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37
         with:
-          name: boshi-backend-${{ github.sha }}
+          distribution: graalvm
+          java-version: '25.0.4'
+      - name: Compile, exercise and checksum the Linux executable
+        env:
+          MODULE: ${{ matrix.module }}
+          NATIVE_IMAGE_OPTIONS: "-J-Xmx5g --parallelism=2 -march=compatibility"
+        run: |
+          ./gradlew --no-daemon ":boshi-server:boshi-$MODULE:nativeCompile"
+          python3 scripts/ci/native-smoke.py "$MODULE"
+          mkdir dist
+          install -m 755 "boshi-server/boshi-$MODULE/build/native/nativeCompile/boshi-$MODULE" dist/server
+          (cd dist && sha256sum server > server.sha256)
+      - name: Exercise the browser against the native demo
+        if: matrix.module == 'demo'
+        run: |
+          npm ci --prefix scripts/ci/browser --ignore-scripts --no-audit --no-fund
+          python3 scripts/ci/native-smoke.py --browser
+          python3 scripts/ci/native-smoke.py --recovery
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: native-${{ matrix.module }}-${{ github.sha }}
           path: dist
           if-no-files-found: error
           retention-days: 14
-          compression-level: 0
+
+  publish:
+    needs: [validate, native]
+    if: needs.validate.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      checksum: ${{ steps.package.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          pattern: native-*-${{ github.sha }}
+          path: artifacts
+      - name: Verify both tested artifacts
+        id: package
+        run: |
+          scripts/ci/package-release.sh
+          echo "checksum=$(sha256sum release/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Publish versioned binaries and release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.validate.outputs.tag }}
+          PREVIEW: ${{ needs.validate.outputs.preview }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" == "$GITHUB_SHA" ]]
+          flags=()
+          if [[ "$PREVIEW" == true ]]; then flags+=(--prerelease --latest=false); fi
+          gh release create "$TAG" release/* --verify-tag --title "Boshi $TAG" --generate-notes "${flags[@]}"
 
   deploy:
-    name: Deploy tested bytes to the private production host
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: validate
+    needs: [validate, publish]
     if: >-
-      github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && inputs.deploy)
-    environment: production
+      always() && !cancelled() && needs.validate.result == 'success' &&
+      needs.validate.outputs.targets != '[]' &&
+      (needs.publish.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.publish.result == 'skipped'))
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.validate.outputs.targets) }}
+    environment: native-${{ matrix.module }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     concurrency:
-      group: boshi-production-deploy
+      group: boshi-native-${{ matrix.module }}
       cancel-in-progress: false
     steps:
-      - name: Checkout deployment scripts
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
-      - name: Download exact tested artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: boshi-backend-${{ github.sha }}
-          path: dist
-
-      - name: Verify artifact handoff
-        run: |
-          set -Eeuo pipefail
-          cd dist
-          sha256sum --check boshi-server.jar.sha256
-          [[ "$(cat release-revision.txt)" == "$GITHUB_SHA" ]]
-
-      - name: Deploy with health gate and automatic rollback
+      - name: Verify the release assets and commit
         env:
-          DEPLOY_HOST: ${{ secrets.BOSHI_DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.BOSHI_DEPLOY_USER }}
-          DEPLOY_PORT: ${{ secrets.BOSHI_DEPLOY_PORT }}
-          DEPLOY_KEY: ${{ secrets.BOSHI_DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.BOSHI_DEPLOY_KNOWN_HOSTS }}
-          REQUIRE_SMTP: ${{ vars.BOSHI_REQUIRE_SMTP || 'false' }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.validate.outputs.tag }}
+          REVISION: ${{ needs.validate.outputs.revision }}
+          CHECKSUM: ${{ needs.publish.outputs.checksum }}
+          MODULE: ${{ matrix.module }}
         run: |
-          set -Eeuo pipefail
-          : "${DEPLOY_HOST:?missing BOSHI_DEPLOY_HOST}"
-          : "${DEPLOY_USER:?missing BOSHI_DEPLOY_USER}"
-          : "${DEPLOY_PORT:?missing BOSHI_DEPLOY_PORT}"
-          : "${DEPLOY_KEY:?missing BOSHI_DEPLOY_SSH_KEY}"
-          : "${DEPLOY_KNOWN_HOSTS:?missing BOSHI_DEPLOY_KNOWN_HOSTS}"
-
-          install -m 0700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/boshi_deploy_key
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 0600 ~/.ssh/boshi_deploy_key ~/.ssh/known_hosts
-          remote_dir="/tmp/boshi-deploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          ssh_args=(-p "$DEPLOY_PORT" -i ~/.ssh/boshi_deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes)
-          cleanup() {
-            ssh "${ssh_args[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "rm -rf '$remote_dir'" >/dev/null 2>&1 || true
-            rm -f ~/.ssh/boshi_deploy_key
-          }
-          trap cleanup EXIT
-
-          ssh "${ssh_args[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "install -d -m 0700 '$remote_dir'"
-          scp -P "$DEPLOY_PORT" -i ~/.ssh/boshi_deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            dist/boshi-server.jar ops/deploy/deploy_boshi.sh \
-            "$DEPLOY_USER@$DEPLOY_HOST:$remote_dir/"
-
-          expected_sha="$(awk '{print $1}' dist/boshi-server.jar.sha256)"
-          smtp_arg=""
-          [[ "$REQUIRE_SMTP" == "true" ]] && smtp_arg="--require-smtp"
-          ssh "${ssh_args[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "chmod +x '$remote_dir/deploy_boshi.sh' && '$remote_dir/deploy_boshi.sh' --jar '$remote_dir/boshi-server.jar' --sha256 '$expected_sha' --revision '$GITHUB_SHA' $smtp_arg"
-
-          {
-            echo "### Boshi deployment"
-            echo "- Revision: \`$GITHUB_SHA\`"
-            echo "- SHA-256: \`$expected_sha\`"
-            echo "- SMTP gate required: \`$REQUIRE_SMTP\`"
-          } >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" == "$REVISION" ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$REVISION" ]]
+          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist
+          cd dist
+          if [[ -n "$CHECKSUM" ]]; then echo "$CHECKSUM  SHA256SUMS" | sha256sum -c -; fi
+          sha256sum -c SHA256SUMS
+          [[ "$(cat REVISION)" == "$REVISION" ]]
+          cp "boshi-$MODULE-linux-x64" server
+      - name: Install on the dedicated host with automatic rollback
+        env:
+          MODULE: ${{ matrix.module }}
+          REVISION: ${{ needs.validate.outputs.revision }}
+          HOST: ${{ secrets.NATIVE_HOST }}
+          PORT: ${{ secrets.NATIVE_PORT }}
+          USERNAME: ${{ secrets.NATIVE_USER }}
+          KEY: ${{ secrets.NATIVE_KEY }}
+          HOST_KEYS: ${{ secrets.NATIVE_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          cd dist
+          digest=$(sha256sum server | cut -d' ' -f1)
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$HOST_KEYS" > "$RUNNER_TEMP/known_hosts"
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -i "$RUNNER_TEMP/key" -p "$PORT" "$USERNAME@$HOST" \
+            "sudo -n /usr/local/sbin/boshi-native-release $MODULE $REVISION $digest" < server

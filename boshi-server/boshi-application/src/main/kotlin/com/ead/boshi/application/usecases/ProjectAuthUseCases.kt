@@ -18,7 +18,7 @@ class AuthenticateApiKeyUseCase(
     private val apiKeyRepository: ProjectApiKeyRepository,
     private val projectRepository: ProjectRepository
 ) : Service {
-    suspend fun execute(rawApiKey: String?): AuthenticatedProject = transactionManager.transaction {
+    suspend fun execute(rawApiKey: String?): AuthenticatedProject = transaction {
         if (rawApiKey.isNullOrBlank()) throw UnauthorizedApiKeyException()
         val key = apiKeyRepository.findActiveByHash(ApiKeyHasher.sha256(rawApiKey))
             ?: throw UnauthorizedApiKeyException()

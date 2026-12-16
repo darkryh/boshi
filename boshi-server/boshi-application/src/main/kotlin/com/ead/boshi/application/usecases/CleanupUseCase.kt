@@ -23,7 +23,7 @@ class CleanupExpiredDataUseCase(
     private val mxRecordRepository: MxRecordRepository,
     private val clock: Clock
 ) : Service {
-    suspend fun execute(): CleanupResult = transactionManager.transaction {
+    suspend fun execute(): CleanupResult = transaction {
         val now = clock.nowMillis()
         val retention = deliveryConfig.retentionPolicy
         CleanupResult(

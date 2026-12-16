@@ -1,0 +1,22 @@
+<configuration>
+    <property name="ROOT_LOG_LEVEL" value="${ROOT_LOG_LEVEL:-WARN}"/>
+    <property name="KATALYST_LOG_LEVEL" value="${KATALYST_LOG_LEVEL:-WARN}"/>
+
+    <conversionRule conversionWord="highlight"
+        class="ch.qos.logback.classic.pattern.color.HighlightingCompositeConverter" />
+
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %highlight(%-5level) %cyan(%logger{36}) - %msg%n</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+    <root level="${ROOT_LOG_LEVEL}">
+        <appender-ref ref="STDOUT"/>
+    </root>
+    <logger name="io.github.darkryh.katalyst" level="${KATALYST_LOG_LEVEL}"/>
+    <!-- Suppress verbose libraries -->
+    <logger name="org.reflections" level="WARN"/>
+    <logger name="org.eclipse.jetty" level="WARN"/>
+    <logger name="io.netty" level="WARN"/>
+</configuration>

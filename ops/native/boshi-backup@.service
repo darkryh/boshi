@@ -1,0 +1,6 @@
+[Unit]
+Description=Verify a Boshi %i PostgreSQL dump
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/boshi-native-backup %i

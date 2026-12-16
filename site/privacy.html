@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy and opt out · Boshi</title>
+<link rel="stylesheet" href="/site.css">
+<main><section>
+<a href="/">← Mail playground</a>
+<h1>Privacy and opt out</h1>
+<p>Use only a mailbox you own or have permission to contact. Each request sends one fixed message.</p>
+</section><section>
+<h2>How the demo works</h2>
+<p>We process your IP address to enforce two sends per network per UTC day. We keep keyed hashes for quotas and retries. The queue clears the recipient address after the final attempt. Unfinished entries expire after 48 hours during normal operation. Database backups may retain records for the backup retention period.</p>
+<p>Cloudflare Turnstile verifies requests. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a>.</p>
+<h2>Stop receiving demos</h2>
+<p>Contact <a href="mailto:abuse@example.org">abuse@example.org</a> to opt out or report abuse. A keyed hash of the address is retained to prevent further sends.</p>
+</section></main></html>

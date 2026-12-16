@@ -23,7 +23,7 @@ class BootstrapProjectReadyHook(
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     override suspend fun onReady() {
-        transactionManager.transaction {
+        transaction {
             val now = clock.nowMillis()
             val project = projectRepository.findByProjectId(config.projectId)
                 ?: projectRepository.save(

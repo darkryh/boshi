@@ -1,0 +1,8 @@
+{
+  "name": "boshi-playground-tests",
+  "version": "1.0.0",
+  "private": true,
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

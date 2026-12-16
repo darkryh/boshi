@@ -9,3 +9,15 @@ build/
 *.ipr
 out/
 .DS_Store
+
+# Local secrets, dumps and certificates
+.env
+.env.*
+!.env.example
+*.env
+*.dump
+*.pem
+*.p12
+*.key
+__pycache__/
+node_modules/

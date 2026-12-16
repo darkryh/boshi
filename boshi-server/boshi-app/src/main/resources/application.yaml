@@ -18,7 +18,7 @@ ktor:
     # boshi-specific env vars so another backend's generic SERVER_HOST/SERVER_PORT on
     # the same machine can never override this app's binding (8080 is taken on the
     # remote host, and nginx proxies to boshi on loopback).
-    host: ${BOSHI_SERVER_HOST:0.0.0.0}
+    host: ${BOSHI_SERVER_HOST:127.0.0.1}
     port: ${BOSHI_SERVER_PORT:8090}
     #sslPort: ${SERVER_SSL_PORT:}  # Optional: set to enable HTTPS (e.g., 8443)
 

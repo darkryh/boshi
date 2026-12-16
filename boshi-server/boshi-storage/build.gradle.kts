@@ -1,4 +1,5 @@
 plugins {
+    alias(libs.plugins.katalystAot)
     kotlin("jvm")
 }
 
@@ -17,3 +18,5 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.testcontainers.junit.jupiter)
 }
+
+katalyst { testScanPackages = listOf("com.ead.boshi.storage") }

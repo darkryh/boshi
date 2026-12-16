@@ -40,7 +40,8 @@ class MxRecordRepositoryImpl(
         return transaction {
             val domains = records.map { it.domain.lowercase() }.distinct()
             MxRecordsTable.deleteWhere { MxRecordsTable.domain inList domains }
-            records.map { recordRepository.save(it.copy(domain = it.domain.lowercase()).toRecord()).toDomain() }
+            val normalized = records.map { it.copy(domain = it.domain.lowercase()).toRecord() }
+            recordRepository.saveAll(normalized).map { it.toDomain() }
         }
     }
 

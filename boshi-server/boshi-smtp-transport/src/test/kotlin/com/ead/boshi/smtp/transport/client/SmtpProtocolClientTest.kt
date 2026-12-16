@@ -16,6 +16,27 @@ import kotlin.concurrent.thread
 
 class SmtpProtocolClientTest {
     @Test
+    fun `probe quits after EHLO without an envelope`() {
+        FakeSmtpServer(listOf("EHLO" to "250 hello\r\n", "QUIT" to "221 bye\r\n")).use {
+            assertTrue(client().probe("127.0.0.1", it.port, false))
+        }
+    }
+
+    @Test
+    fun `probe fails if required TLS is unavailable`() {
+        FakeSmtpServer(listOf("EHLO" to "250 hello\r\n", "STARTTLS" to "454 unavailable\r\n")).use {
+            assertFalse(client().probe("127.0.0.1", it.port, true))
+        }
+    }
+
+    @Test
+    fun `probe rejects an oversized response`() {
+        FakeSmtpServer(listOf("EHLO" to ("250 " + "x".repeat(2048) + "\r\n"))).use {
+            assertFalse(client().probe("127.0.0.1", it.port, false))
+        }
+    }
+
+    @Test
     fun `valid smtp conversation succeeds`() {
         FakeSmtpServer(
             script = listOf(
@@ -139,7 +160,7 @@ private class CapturingDataSmtpServer : AutoCloseable {
     }
 
     override fun close() {
-        runCatching { socket.close() }
+        socket.close()
         worker.join(1_000)
     }
 }
@@ -177,7 +198,7 @@ private class FakeSmtpServer(
     }
 
     override fun close() {
-        runCatching { socket.close() }
+        socket.close()
         worker.join(1_000)
     }
 }

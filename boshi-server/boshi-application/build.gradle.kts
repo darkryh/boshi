@@ -1,4 +1,5 @@
 plugins {
+    alias(libs.plugins.katalystAot)
     kotlin("jvm")
 }
 

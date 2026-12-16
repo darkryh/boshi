@@ -14,7 +14,7 @@ class GetEmailStatusUseCase(
 ) : Service {
     suspend fun execute(rawMessageId: String?): EmailStatusResult = execute("default", rawMessageId)
 
-    suspend fun execute(projectId: String, rawMessageId: String?): EmailStatusResult = transactionManager.transaction {
+    suspend fun execute(projectId: String, rawMessageId: String?): EmailStatusResult = transaction {
         if (rawMessageId.isNullOrBlank()) throw MessageIdRequiredException()
         val messageId = MessageId(rawMessageId)
         messageRepository.findByProjectAndMessageId(projectId, messageId) ?: throw MessageNotFoundException(rawMessageId)
@@ -44,7 +44,7 @@ class ListEmailsUseCase(
 ) : Service {
     suspend fun execute(page: Int, limit: Int): List<EmailSummaryResult> = execute("default", page, limit)
 
-    suspend fun execute(projectId: String, page: Int, limit: Int): List<EmailSummaryResult> = transactionManager.transaction {
+    suspend fun execute(projectId: String, page: Int, limit: Int): List<EmailSummaryResult> = transaction {
         val safePage = page.coerceAtLeast(1)
         val safeLimit = limit.coerceIn(1, 100)
         val messages = messageRepository.findAllByProject(projectId, safePage, safeLimit)
@@ -73,7 +73,7 @@ class GetEmailStatsUseCase(
 ) : Service {
     suspend fun execute(): EmailStatsResult = execute("default")
 
-    suspend fun execute(projectId: String): EmailStatsResult = transactionManager.transaction {
+    suspend fun execute(projectId: String): EmailStatsResult = transaction {
         EmailStatsResult(
             totalMessages = messageRepository.countMessagesByProject(projectId),
             queuedRecipients = recipientRepository.countByProjectAndStatus(projectId, DeliveryStatus.Queued),

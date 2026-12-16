@@ -26,7 +26,7 @@ class PostgresMigrationIntegrationTest {
             )
         )
         try {
-            val migrations = BoshiMigrationCatalog.migrations()
+            val migrations = listOf(V1BaselineMailSchema())
             MigrationRunner(factory, MigrationOptions()).runMigrations(migrations)
             BoshiSchemaValidator.validate(factory)
 

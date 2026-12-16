@@ -28,7 +28,7 @@ class SubmitEmailUseCase(
     private val idGenerator: IdGenerator,
     private val clock: Clock
 ) : Service {
-    suspend fun execute(command: SubmitEmailCommand): SubmitEmailResult = transactionManager.transaction {
+    suspend fun execute(command: SubmitEmailCommand): SubmitEmailResult = transaction {
         require(command.projectId.isNotBlank()) { "Project ID is required" }
         require((command.content == null) != (command.template == null)) {
             "Exactly one of content or template is required"

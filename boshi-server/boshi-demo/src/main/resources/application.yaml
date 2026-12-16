@@ -1,0 +1,23 @@
+ktor:
+  deployment:
+    host: 127.0.0.1
+    port: ${BOSHI_DEMO_PORT:8091}
+    shutdownGracePeriod: 1000
+    shutdownTimeout: 15000
+    connectionGroupSize: 2
+    workerGroupSize: 4
+    callGroupSize: 4
+    maxInitialLineLength: 4096
+    maxHeaderSize: 8192
+    maxChunkSize: 4096
+    connectionIdleTimeoutMs: 30000
+database:
+  url: ${DEMO_DB_URL}
+  username: ${DEMO_DB_USER}
+  password: ${DEMO_DB_PASSWORD}
+  driver: org.postgresql.Driver
+  pool:
+    maxSize: 5
+    minIdle: 1
+demo:
+  secret: ${DEMO_QUOTA_SECRET}

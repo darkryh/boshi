@@ -4,7 +4,7 @@ import io.github.darkryh.katalyst.database.DatabaseFactory
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.migration.jdbc.MigrationUtils
 
-/** Fail-fast structural validation that accounts for Exposed 1.3.0's sequence diff bug. */
+/** Fail-fast structural validation that accounts for Exposed 1.6.2's sequence diff bug. */
 object BoshiSchemaValidator {
     val expectedTables: Set<String> = linkedSetOf(
         "projects",
