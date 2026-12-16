@@ -4,9 +4,13 @@ cd "$(dirname "$0")"
 module=${1:-preview}
 if [[ $# -gt 0 ]]; then shift; fi
 case "$module" in
+  jvm-preview)
+    ./gradlew --no-daemon :boshi-server:boshi-demo:installDist
+    exec python3 scripts/ci/native-smoke.py --jvm-preview
+    ;;
   preview) target=demo ;;
   app|demo) target=$module ;;
-  *) echo "Usage: ./run.sh [preview|app|demo]" >&2; exit 2 ;;
+  *) echo "Usage: ./run.sh [jvm-preview|preview|app|demo]" >&2; exit 2 ;;
 esac
 if [[ -z ${GRAALVM_HOME:-} && -x .gradle/boshi-graalvm/Contents/Home/bin/native-image ]]; then
     export GRAALVM_HOME="$PWD/.gradle/boshi-graalvm/Contents/Home"

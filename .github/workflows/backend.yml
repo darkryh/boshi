@@ -113,6 +113,9 @@ jobs:
       - name: Assert no JUnit test was skipped
         run: ./scripts/ci/assert-junit-no-skips.sh
 
+      - name: Verify Postman route coverage
+        run: python3 scripts/ci/check-postman.py
+
       - name: Validate website
         run: node --check site/site.js
 

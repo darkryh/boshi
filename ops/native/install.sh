@@ -10,7 +10,7 @@ if [[ -e /etc/boshi/role && $(cat /etc/boshi/role) != "$role" ]]; then
   exit 1
 fi
 if [[ $role == demo ]] && systemctl is-active --quiet boshi.service; then
-  echo "Refusing to colocate demo and personal services" >&2
+  echo "Refusing to colocate demo and application services" >&2
   exit 1
 fi
 for tool in curl pg_dump pg_restore python3 sha256sum flock; do command -v "$tool" >/dev/null; done

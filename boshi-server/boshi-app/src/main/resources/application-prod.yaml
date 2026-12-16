@@ -6,7 +6,6 @@ ktor:
     # Production: loopback by default — nginx terminates TLS and proxies to boshi,
     # so the app itself is never exposed directly. Override for other topologies.
     host: ${BOSHI_SERVER_HOST:127.0.0.1}
-    # Env-overridable for the target machine; 8080 is taken by another server there.
     port: ${BOSHI_SERVER_PORT:8090}
 
     # Recommended production shutdown configuration

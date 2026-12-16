@@ -229,13 +229,16 @@ def exercise(module):
             assert request("/health")[0] == 200
 
 
+jvm_preview = sys.argv[1:] == ["--jvm-preview"]
 browser_test = sys.argv[1:] == ["--browser"]
-interactive = browser_test or sys.argv[1:] == ["--preview"]
+interactive = browser_test or jvm_preview or sys.argv[1:] == ["--preview"]
 recovery_test = sys.argv[1:] == ["--recovery"]
 modules = ["demo"] if interactive or recovery_test else sys.argv[1:] or ["app", "demo"]
 for module in modules:
     assert module in ("app", "demo")
     exe = Path(f"boshi-server/boshi-{module}/build/native/nativeCompile/boshi-{module}").resolve()
+    if jvm_preview:
+        exe = Path("boshi-server/boshi-demo/build/install/boshi-demo/bin/boshi-demo").resolve()
     if module == "demo":
         subprocess.run([sys.executable, "scripts/ci/check-mx.py", exe], check=True)
     messages.clear()
