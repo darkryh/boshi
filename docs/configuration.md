@@ -26,3 +26,13 @@ Use a bootstrap project or follow the [Postman setup](api.md) to create another 
 The playground has its own configuration and limited HTTP contract. Isolate service accounts, databases, signing keys and deployment permissions. On shared infrastructure, enforce resource limits and outbound network restrictions for each workload. Block access to internal services and metadata. Sharing an outbound IP also shares mail reputation.
 
 Use HTTPS and a trusted proxy that replaces the client address header. Only the fixed-message submission route and static assets should be public. Protect live submissions with server-verified Turnstile tokens. Start with an allowlist, monitor bounces and abuse reports, and verify opt-outs before opening access. Keep a tested backup and recovery procedure.
+
+### Publish the website automatically
+
+Changes to `site/` on `main` publish to the demo server through the **Publish demo website** workflow. Set it up once:
+
+1. In the `native-demo` GitHub environment, set the variables `DEMO_HOST`, `DEMO_TURNSTILE_SITE_KEY` and `DEMO_ABUSE_ADDRESS`.
+2. Run `ops/native/enable-site-deploy.sh user@demo-server` from your computer. It asks for the server password and lets the existing deployment key publish the website files.
+3. Set the repository variable `SITE_DEPLOY_READY` to `true`.
+
+The workflow compares the live pages with the published files and fails if they differ.

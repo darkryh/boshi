@@ -1,0 +1,64 @@
+name: Publish demo website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - ops/native/render-site.py
+      - .github/workflows/site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boshi-site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Set SITE_DEPLOY_READY after running ops/native/enable-site-deploy.sh once.
+    if: github.ref == 'refs/heads/main' && vars.SITE_DEPLOY_READY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: native-demo
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Prepare the website
+        env:
+          DEMO_HOST: ${{ vars.DEMO_HOST }}
+          SITE_KEY: ${{ vars.DEMO_TURNSTILE_SITE_KEY }}
+          CONTACT: ${{ vars.DEMO_ABUSE_ADDRESS }}
+        run: |
+          set -euo pipefail
+          node --check site/site.js
+          python3 ops/native/render-site.py "$DEMO_HOST" "$SITE_KEY" "$CONTACT" rendered
+          tar -C rendered/site -cf site.tar favicon.svg site.css site.js privacy.html index.html
+      - name: Publish to the demo server
+        env:
+          HOST: ${{ secrets.NATIVE_HOST }}
+          PORT: ${{ secrets.NATIVE_PORT }}
+          USERNAME: ${{ secrets.NATIVE_USER }}
+          KEY: ${{ secrets.NATIVE_KEY }}
+          HOST_KEYS: ${{ secrets.NATIVE_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          digest=$(sha256sum site.tar | cut -d' ' -f1)
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$HOST_KEYS" > "$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$RUNNER_TEMP/key"' EXIT
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -i "$RUNNER_TEMP/key" -p "$PORT" "$USERNAME@$HOST" \
+            "sudo -n /usr/local/sbin/boshi-site-release $digest" < site.tar
+      - name: Check that the live website matches
+        env:
+          DEMO_HOST: ${{ vars.DEMO_HOST }}
+        run: |
+          set -euo pipefail
+          for name in favicon.svg site.css site.js privacy.html index.html; do
+            curl -fsS --retry 3 "https://$DEMO_HOST/$name" | cmp - "rendered/site/$name"
+          done
