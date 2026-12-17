@@ -46,7 +46,9 @@ Each entry in `failures`:
 | `400 Missing template variable …` | Pass every placeholder in `variables` |
 | `404 MESSAGE_NOT_FOUND` | Wrong ID, another project's key, or the email was deleted after the retention period |
 | `429` | More than about 10 requests per second in total; slow down |
-| `500 INTERNAL_ERROR` | Malformed JSON, a reused `idempotencyKey`, or a server error (check the log) |
+| `400 Request body is …` | The body isn't valid JSON, or the named fields are missing |
+| `409 IDEMPOTENCY_KEY_REUSED` | That `idempotencyKey` was used for a different email; use a new key for a new email |
+| `500 INTERNAL_ERROR` | A server error, often the database; check the log |
 | `503` with no body | Outbound checks are failing, so sending is paused. See `outbound SMTP unavailable` above |
 | `502` or `504` from nginx | Boshi isn't running or is restarting; `systemctl status boshi` |
 

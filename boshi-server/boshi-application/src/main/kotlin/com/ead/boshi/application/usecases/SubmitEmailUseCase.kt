@@ -7,12 +7,14 @@ import com.ead.boshi.application.ports.EmailRecipientRepository
 import com.ead.boshi.application.ports.EmailTemplateRepository
 import com.ead.boshi.application.ports.IdGenerator
 import com.ead.boshi.application.ports.SenderIdentityRepository
+import com.ead.boshi.domain.BoshiDomainException
 import com.ead.boshi.domain.DeliveryStatus
 import com.ead.boshi.domain.EmailAddress
 import com.ead.boshi.domain.EmailAttachment
 import com.ead.boshi.domain.EmailContent
 import com.ead.boshi.domain.EmailMessage
 import com.ead.boshi.domain.EmailRecipient
+import com.ead.boshi.domain.IdempotencyKeyReusedException
 import com.ead.boshi.domain.Mailbox
 import com.ead.boshi.domain.RecipientKind
 import com.ead.boshi.domain.SenderDomainNotVerifiedException
@@ -28,7 +30,18 @@ class SubmitEmailUseCase(
     private val idGenerator: IdGenerator,
     private val clock: Clock
 ) : Service {
-    suspend fun execute(command: SubmitEmailCommand): SubmitEmailResult = transaction {
+    suspend fun execute(command: SubmitEmailCommand): SubmitEmailResult = try {
+        submitOnce(command)
+    } catch (error: Exception) {
+        // Two requests with the same idempotency key can race past the lookup; the database's unique
+        // index lets only one insert win. Running once more finds the winner and answers like a retry.
+        if (command.idempotencyKey == null || error is BoshiDomainException || error is IllegalArgumentException) {
+            throw error
+        }
+        submitOnce(command)
+    }
+
+    private suspend fun submitOnce(command: SubmitEmailCommand): SubmitEmailResult = transaction {
         require(command.projectId.isNotBlank()) { "Project ID is required" }
         require((command.content == null) != (command.template == null)) {
             "Exactly one of content or template is required"
@@ -69,6 +82,27 @@ class SubmitEmailUseCase(
                 command.attachments.joinToString("") { it.filename + it.contentType + it.contentBase64 }
         )
 
+        val idempotencyHash = command.idempotencyKey?.let { key ->
+            sha256(
+                listOf(
+                    key,
+                    contentHash,
+                    sender.value.lowercase(),
+                    recipients.joinToString(",") { "${it.kind}:${it.mailbox.email.lowercase()}" }
+                ).joinToString("\n")
+            )
+        }
+        command.idempotencyKey?.let { key ->
+            messageRepository.findByProjectAndIdempotencyKey(command.projectId, key)?.let { existing ->
+                if (existing.idempotencyHash != idempotencyHash) throw IdempotencyKeyReusedException(key)
+                return@transaction SubmitEmailResult(
+                    messageId = existing.messageId.value,
+                    status = DeliveryStatus.Queued.name,
+                    recipients = recipientRepository.findByProjectAndMessageId(command.projectId, existing.messageId).size
+                )
+            }
+        }
+
         val message = messageRepository.save(
             EmailMessage(
                 projectId = command.projectId,
@@ -82,7 +116,7 @@ class SubmitEmailUseCase(
                 senderName = command.fromName,
                 envelopeFrom = sender,
                 idempotencyKey = command.idempotencyKey,
-                idempotencyHash = command.idempotencyKey?.let { sha256(it + contentHash) },
+                idempotencyHash = idempotencyHash,
                 templateKey = resolvedContent.templateKey,
                 templateVersion = resolvedContent.templateVersion,
                 tagsJson = command.tagsJson,

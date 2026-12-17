@@ -39,6 +39,17 @@ class EmailMessageRepositoryImpl : EmailMessageRepository, CrudRepository<Long, 
             ?.let(::map)
             ?.toDomain()
 
+    override fun findByProjectAndIdempotencyKey(projectId: String, idempotencyKey: String): EmailMessage? =
+        EmailMessagesTable.selectAll()
+            .where {
+                (EmailMessagesTable.projectId eq projectId) and
+                    (EmailMessagesTable.idempotencyKey eq idempotencyKey)
+            }
+            .limit(1)
+            .firstOrNull()
+            ?.let(::map)
+            ?.toDomain()
+
     override fun findAll(page: Int, limit: Int): List<EmailMessage> =
         EmailMessagesTable.selectAll()
             .limit(limit)

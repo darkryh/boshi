@@ -22,7 +22,7 @@ internal object TemplateVariableRenderer {
         escapeHtml: Boolean
     ): String? {
         validateVariables(variables)
-        if (input == null || variables.isEmpty()) return input
+        if (input == null) return input
 
         val rendered = placeholderPattern.replace(input) { match ->
             val name = match.groupValues[1]
