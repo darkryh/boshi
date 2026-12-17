@@ -1,69 +1,73 @@
-# Boshi
+<h1 align="center">Boshi</h1>
 
-Boshi is a self-hosted email delivery service built with Kotlin, Katalyst and PostgreSQL. Submit email over HTTP, track each recipient’s delivery status, and reuse templates across messages. Run it on the JVM or compile it into a standalone executable with GraalVM Native Image.
+<p align="center">
+  <strong>Your app's email, on your own server.</strong>
+</p>
 
-[Quick start](#quick-start) · [API guide](docs/api.md) · [Postman collection](docs/Boshi.postman_collection.json) · [Configuration](docs/configuration.md) · [Apache 2.0](LICENSE)
+<p align="center">
+  <a href="https://boshi-demo.telleny.com/"><strong>Try it live</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/configuration.md">Setup guide</a> ·
+  <a href="docs/api.md">API guide</a> ·
+  <a href="https://github.com/darkryh/boshi/issues">Get help</a>
+</p>
+
+<p align="center">
+  <a href="https://boshi-demo.telleny.com/"><img src="docs/images/playground.png" width="820" alt="The Boshi mail playground: enter a recipient email and send a test message"></a>
+</p>
+
+Welcome! 👋 Boshi is an open-source SMTP server you run yourself. Your app hands it a message, and Boshi delivers it and tells you how it went.
+
+The emails your app sends matter: the receipt, the password reset, the first hello to a new customer. With Boshi, they go out from your domain, through a server you control. Host it on your own VPS and make it yours.
+
+## Why you'll like it
+
+- **It's yours.** Your messages and their history stay in your own database.
+- **It fits any app.** Send an email with one simple web request.
+- **You always know what happened.** Check the delivery status for every recipient.
+- **It keeps trying.** Boshi retries when a delivery hits a temporary problem.
+- **It saves you work.** Reuse templates, add attachments, and send formatted HTML or plain text.
+
+## Try it live
+
+**[Open the Boshi playground →](https://boshi-demo.telleny.com/)**
+
+Type your email address, confirm you're human, press **Send test email**, and look for a hello from Boshi in your inbox. There's nothing to install and no account to create.
+
+The playground sends one ready-made message, up to two per day. Please use your own address, or one you have permission to contact. If nothing arrives after a few minutes, check your spam folder.
+
+> [!NOTE]
+> The playground is a small demo and may sometimes be offline. You can always run the same page on your own computer.
 
 ## Quick start
 
-Try the mail playground locally with a disposable database and a local SMTP sink. Messages stay on your computer. You can use an example address and inspect the captured message count when you stop the preview.
-
-Install Docker, Python 3.9+ and OpenSSL. Start Docker, clone the repository and choose a runtime.
-
-| Runtime | Additional requirements | Start the playground |
-| --- | --- | --- |
-| JVM | JDK 25 on your path | `./run.sh jvm-preview` |
-| GraalVM Native Image | GraalVM 25 with Native Image, a C toolchain and `GRAALVM_HOME` set | `./run.sh preview` |
-
-Open the local URL printed by the launcher. Send a test message, then press Ctrl+C in the terminal to stop the preview and remove its database.
-
-## Deliver email
-
-The delivery API supports project-scoped keys, sender identities, DKIM signing, HTML and plain text, attachments, and per-recipient retries. It looks up the receiving domain’s mail servers and delivers directly over SMTP.
-
-After [configuring a project and sender](docs/configuration.md), start the application using either command.
-
-**JVM**
+Run Boshi's playground locally, without a domain or an email account. You'll need [Docker](https://docs.docker.com/get-started/get-docker/) running, plus Java (JDK) 25, Python 3.9 or newer, and OpenSSL.
 
 ```sh
-./gradlew :boshi-server:boshi-app:run
+git clone https://github.com/darkryh/boshi.git
+cd boshi
+./run.sh jvm-preview
 ```
 
-**GraalVM Native Image**
+Open the link printed in your terminal and send your first message. **Nothing leaves your computer**, so you can use any example address. Press `Ctrl+C` when you're done, and the preview cleans up its database.
 
-```sh
-./run.sh app
-```
+## Ready to send real email?
 
-Here’s a simple request for your own installation. Set `BOSHI_URL` and `PROJECT_TOKEN` locally. Replace the example addresses with an authorized sender and a consenting recipient.
+1. **[Set up your server](docs/configuration.md).** Connect your domain and database, and check that your hosting provider allows outgoing email.
+2. **[Send your first email](docs/api.md).** Follow the guide, or import the ready-made [Postman collection](docs/Boshi.postman_collection.json).
 
-```sh
-curl --fail-with-body "$BOSHI_URL/emails" \
-  -H "Authorization: Bearer $PROJECT_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "from": {"email": "billing@example.com", "name": "Billing"},
-    "to": [{"email": "reader@example.org"}],
-    "content": {"subject": "Invoice ready", "text": "Your invoice is ready."},
-    "idempotencyKey": "invoice-1042"
-  }'
-```
+## Built with
 
-HTTP `202` means Boshi queued the message. Use the returned `messageId` with `GET /emails/{messageId}/status` to check delivery attempts. Reuse the same idempotency key when retrying a single submission.
+Boshi is powered by **[Katalyst](https://github.com/darkryh/katalyst)**, an open-source Kotlin framework for building backend services, from the same author. If you like how Boshi works, [take a look at Katalyst](https://github.com/darkryh/katalyst) for your next project.
 
-## Explore the API
+It also relies on [Kotlin](https://kotlinlang.org), [Ktor](https://ktor.io), [PostgreSQL](https://www.postgresql.org) and [GraalVM](https://www.graalvm.org).
 
-Import the [Postman collection](docs/Boshi.postman_collection.json) for request bodies, authentication examples, response checks and pagination. The [API guide](docs/api.md) explains how to use the collection with your own environment.
+## Questions and contributions
 
-## Development
+Stuck, found a bug or have an idea? [Open an issue](https://github.com/darkryh/boshi/issues). Beginner questions are welcome, and so are small fixes to the docs.
 
-Run `./gradlew clean build` with Docker available for integration tests. Run `python3 scripts/ci/check-postman.py` to check the collection against the Kotlin routes. For native validation, compile both applications and run the smoke tests.
-
-```sh
-./gradlew :boshi-server:boshi-app:nativeCompile :boshi-server:boshi-demo:nativeCompile
-python3 scripts/ci/native-smoke.py
-```
+Want to work on the code? Start with the [development guide](docs/development.md). To report a security problem, please follow the [security policy](SECURITY.md) instead of opening an issue.
 
 ## License
 
-Boshi is licensed under the [Apache License, Version 2.0](LICENSE). See [Security](SECURITY.md) for responsible disclosure.
+Boshi is free to use, change and share under the [Apache License 2.0](LICENSE).

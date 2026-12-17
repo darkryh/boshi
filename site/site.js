@@ -6,29 +6,34 @@ let lastAddress, key, widget
 let blocked = false
 const local = ['localhost', '127.0.0.1'].includes(location.hostname)
 
+function say(message, tone = '') {
+  statusLine.textContent = message
+  statusLine.className = tone
+}
+
 function resetBudget() {
   blocked = false
   el('count').textContent = '2 per day'
   document.querySelectorAll('i').forEach(bar => bar.classList.remove('used'))
-  button.textContent = 'Send test email →'
+  button.textContent = 'Send test email'
   if (widget !== undefined) turnstile.reset(widget)
   else button.disabled = false
-  statusLine.textContent = 'The new UTC day has started.'
+  say('You can send test emails again.')
 }
 
 function configure() {
   const sitekey = document.querySelector('meta[name="sitekey"]').content
   if (sitekey === 'local' && local) {
     button.disabled = false
-    statusLine.textContent = 'Local test sink only.'
+    say('Local preview. Emails stay on this computer.')
     return
   }
   const script = document.createElement('script')
   script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-  script.onerror = () => { statusLine.textContent = 'Verification unavailable. Reload to retry.' }
+  script.onerror = () => { say('The security check didn’t load. Refresh the page to try again.', 'error') }
   script.onload = () => {
     widget = turnstile.render('#challenge', {
-      sitekey, action: 'send', size: 'flexible',
+      sitekey, action: 'send', size: window.innerWidth < 360 ? 'compact' : 'flexible', theme: 'light',
       callback(token) { proof = token; button.disabled = blocked },
       'expired-callback'() { proof = ''; button.disabled = true }
     })
@@ -43,7 +48,7 @@ document.querySelector('form').onsubmit = async event => {
   if (recipient !== lastAddress || !key) key = crypto.randomUUID()
   lastAddress = recipient
   button.disabled = true
-  statusLine.textContent = 'Submitting…'
+  say('Sending…')
   try {
     const response = await fetch('/v1/demo/send', {
       method: 'POST', credentials: 'omit', redirect: 'error',
@@ -53,7 +58,7 @@ document.querySelector('form').onsubmit = async event => {
     if (response.status === 202 || response.status === 429) {
       const retry = Number(response.headers.get('Retry-After'))
       if (response.status === 429 && !retry && !local) {
-        statusLine.textContent = 'Too many attempts. Wait a minute and retry.'
+        say('That was a bit fast. Wait a minute and try again.', 'error')
         return
       }
       const receipt = response.status === 202 ? await response.json() : null
@@ -62,21 +67,23 @@ document.querySelector('form').onsubmit = async event => {
       blocked = remaining === 0
       el('count').textContent = remaining + ' left'
       document.querySelectorAll('i').forEach((bar,i) => bar.classList.toggle('used', i >= remaining))
-      statusLine.textContent = response.status === 202
-        ? (local && widget === undefined ? 'Queued in the local sink. No external delivery.' : 'Queued. Check your inbox and spam folder. Delivery may take a few minutes.')
-        : 'Daily limit reached. Try again after 00:00 UTC.'
+      if (response.status === 202) {
+        say(local && widget === undefined
+          ? 'It worked! This email stayed on your computer.'
+          : 'On its way! Check your inbox in a few minutes, and your spam folder too.', 'success')
+      } else say('You’ve reached today’s limit. Please come back tomorrow.', 'error')
       if (blocked) {
-        button.textContent = 'Daily limit reached'
+        button.textContent = 'Come back tomorrow'
         const now = Date.now()
         const midnight = (Math.floor(now / 86400000) + 1) * 86400000
         const reset = receipt?.resetAt * 1000 || (retry ? now + retry * 1000 : midnight)
         setTimeout(resetBudget, Math.max(1000, reset - now + 1000))
       }
     } else {
-      statusLine.textContent = response.status === 400 ? 'Check the recipient address.' : 'Unable to submit. Please try again later.'
+      say(response.status === 400 ? 'Check the email address and try again.' : 'We couldn’t send your email. Please try again later.', 'error')
     }
   } catch {
-    statusLine.textContent = 'Could not confirm submission. Retry here with the same address.'
+    say('We lost the connection. Try again with the same address. You won’t get it twice.', 'error')
   } finally {
     if (widget !== undefined) {
       proof = ''

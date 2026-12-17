@@ -1,56 +1,46 @@
 <!doctype html>
-<html lang=en>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="sitekey" content="local">
-<meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1">
-<title>Boshi · Mail playground</title>
+<meta name="description" content="Try Boshi: enter your email address and get a test message in your inbox.">
+<title>Try Boshi · Send a test email</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
-<script defer src="/site.js">
-</script>
-
+<script defer src="/site.js"></script>
+</head>
+<body>
 <header>
-<strong>
-<svg width="36" height="36" viewBox="0 0 36 36">
-<rect width="36" height="36" rx="10" fill="#145846"/>
-<path d="M6 11h24v15H6z M6 11l12 9 12-9" stroke="#f6f5ef" stroke-width="2" fill="none"/>
-</svg> Boshi</strong>
-<span class=tag>Mail playground</span>
+<a class="brand" href="/"><img src="/favicon.svg" width="36" height="36" alt=""> Boshi</a>
+<span class="tag">Live demo</span>
 </header>
 <main>
 <section>
-<small>Boshi &nbsp; / &nbsp; SMTP</small>
-<h1>From here to<br>
-<em>your inbox.</em>
-</h1>
-<p>Try Boshi with a single test message. Use your own address or one you have permission to contact.</p>
-<p>Two messages per network each day.<br>Resets at midnight UTC.</p>
+<h1>From here to <em>your inbox.</em></h1>
+<p class="lead">Boshi sends email from your own server. See it work: enter your address and we’ll send you a quick hello.</p>
 </section>
 <form>
-<div class=row>
-<small>Test message</small>
-<b>
-<span id=count>2 per day</span> <i>
-</i>
-<i>
-</i>
-</b>
+<div class="row">
+<label for="addr">Your email address</label>
+<span class="budget"><span id="count">2 per day</span> <i aria-hidden="true"></i><i aria-hidden="true"></i></span>
 </div>
-<br>
-<label for=addr>Recipient email</label>
-<input type=email id=addr required maxlength=254 placeholder="you@example.com" autocomplete=off>
-<article>
-<small>From Boshi Demo</small>
+<input type="email" id="addr" required maxlength="254" placeholder="you@example.com" autocomplete="email" autocapitalize="off" spellcheck="false" aria-describedby="hint">
+<p id="hint">Use your own address, or one you have permission to contact.</p>
+<article aria-label="The email you’ll receive">
+<p class="from">From <b>Boshi Demo</b></p>
 <h2>Hello from Boshi.</h2>
 <p>This is a test message from the Boshi mail playground. No action is needed.</p>
 </article>
-<div id="challenge">
-</div>
-<button disabled id=send>Send test email &nbsp; →</button>
-<output aria-live=polite id=result>One recipient. Fixed message.</output>
+<div id="challenge"></div>
+<button disabled id="send">Send test email</button>
+<output aria-live="polite" id="result">Delivery may take a few minutes.</output>
+<noscript><p>Please turn on JavaScript to send a test email.</p></noscript>
 </form>
 </main>
 <footer>
-<span>Queued addresses expire within 48 hours. Suppressions use a keyed hash.</span>
-<a href="/privacy.html">Privacy &amp; opt out</a>
+<span>We use your address only to send this test and prevent misuse.</span>
+<a href="/privacy.html">Privacy and opt out</a>
 </footer>
+</body>
 </html>
