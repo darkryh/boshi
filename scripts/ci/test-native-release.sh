@@ -69,6 +69,16 @@ run "sudo -n /usr/local/sbin/boshi-native-release demo $one $digest" >/dev/null
 for bad in "" id "sudo -n /usr/local/sbin/boshi-site-release x" "sudo -n /usr/local/sbin/boshi-site-release $digest; id"; do
   if run "$bad"; then exit 1; fi
 done
+
+# On a shared host the demo role is separate and its key cannot reach the application.
+mkdir /etc/boshi-demo && echo demo >/etc/boshi-demo/role
+publish
+run_demo() { SSH_ORIGINAL_COMMAND="$1" bash /input/ssh-demo.sh; }
+[[ $(run_demo "sudo -n /usr/local/sbin/boshi-site-release $digest") == "-n /usr/local/sbin/boshi-site-release $digest" ]]
+[[ $(run_demo "sudo -n /usr/local/sbin/boshi-native-release demo $one rollback") == "-n /usr/local/sbin/boshi-demo-release demo $one rollback" ]]
+for bad in "" id "sudo -n /usr/local/sbin/boshi-native-release app $one $digest" "sudo -n /usr/local/sbin/boshi-site-release $digest; id"; do
+  if run_demo "$bad"; then exit 1; fi
+done
 echo SITE_RELEASE_OK
 LINUX
 stage=$(mktemp -d)
