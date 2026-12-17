@@ -414,6 +414,8 @@ class FakeEmailMessageRepository : EmailMessageRepository, Component {
     override fun findByMessageId(messageId: MessageId): EmailMessage? = items.firstOrNull { it.messageId == messageId }
     override fun findByProjectAndMessageId(projectId: String, messageId: MessageId): EmailMessage? =
         items.firstOrNull { it.projectId == projectId && it.messageId == messageId }
+    override fun findByProjectAndIdempotencyKey(projectId: String, idempotencyKey: String): EmailMessage? =
+        items.firstOrNull { it.projectId == projectId && it.idempotencyKey == idempotencyKey }
     override fun findAll(page: Int, limit: Int): List<EmailMessage> = items.drop((page - 1) * limit).take(limit)
     override fun findAllByProject(projectId: String, page: Int, limit: Int): List<EmailMessage> =
         items.filter { it.projectId == projectId }.drop((page - 1) * limit).take(limit)

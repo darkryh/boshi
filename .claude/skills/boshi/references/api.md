@@ -120,7 +120,7 @@ Response: `201 {"key":"welcome","version":1,"status":"Active"}`. Send it by repl
 
 - Placeholders look like `{{name}}` or `{{ name }}`. Names start with a letter and may contain letters, digits, `_`, `.` and `-`, up to 64 characters.
 - Values are inserted as plain text in `subject` and `text`, and HTML-escaped in `html` (so `<Ana>` shows literally, safely).
-- Every placeholder needs a value. A missing one returns `400 Missing template variable 'name' for subject`.
+- Every placeholder needs a value, even when `variables` is left out. A missing one returns `400 Missing template variable 'name' for subject`. A template with no placeholders can be sent without `variables`.
 - Up to 100 variables, each value up to 20,000 characters.
 - A template key can't be changed or replaced: creating it again returns `400 Template already exists`. Use a new key (`welcome-v2`) for a new version.
 
@@ -158,21 +158,21 @@ Errors are JSON: `{"code":"…","error":"human-readable message"}`.
 
 | HTTP | `code` | Typical cause |
 | --- | --- | --- |
-| 400 | `INVALID_REQUEST` | Missing field, both or neither of content/template, no recipients, unknown template, duplicate project or template |
+| 400 | `INVALID_REQUEST` | Body isn't valid JSON, a required field is missing, both or neither of content/template, no recipients, unknown template, missing template variable, duplicate project or template |
 | 400 | `INVALID_EMAIL` | An address that isn't a valid email |
 | 400 | `SENDER_DOMAIN_NOT_VERIFIED` | The `from` domain isn't active for this project |
 | 401 | `UNAUTHORIZED` | Missing, wrong or revoked project key |
 | 401 | `UNAUTHORIZED_ADMIN` | Missing or wrong admin key |
 | 404 | `MESSAGE_NOT_FOUND` | Unknown message ID, or it belongs to another project |
+| 409 | `IDEMPOTENCY_KEY_REUSED` | The `idempotencyKey` was already used for a different email |
 | 429 | (no body) | Too many requests (see limits) |
-| 500 | `INTERNAL_ERROR` | Malformed JSON, a reused idempotency key, or a server problem; check `journalctl -u boshi` |
+| 500 | `INTERNAL_ERROR` | A server problem, such as the database being down; check `journalctl -u boshi` |
 | 503 | (no body) | Outbound mail checks are failing, so sending is paused |
 
 ## Limits and behaviors to know
 
 - **Request rate:** about 10 requests per second for the whole server, shared by all clients (`RATE_LIMIT_RPS`). Extra requests get `429`. Space bulk sends out or queue them in your app.
-- **Idempotency key:** Boshi stores each `idempotencyKey` once per project. Sending again with a key already used is rejected with `500 INTERNAL_ERROR`, and no second email is queued. So reuse a key only to make sure a retry can't duplicate an email; if you get `500` on a retry, look up the first attempt with `GET /emails` before trying a new key.
-- **Templates without variables:** sending a template with no `variables` at all skips filling it in, so placeholders like `{{ name }}` are sent literally. Always pass the variables a template uses.
-- **Malformed JSON** returns `500`, not `400`. Validate request bodies in your app.
+- **Idempotency key:** give each email its own `idempotencyKey` (an order number or a random ID) and send the same key when retrying after a timeout or network error. A retry with the same key and the same email returns the original receipt (`202`, same `messageId`) and sends nothing twice, even when retries arrive at the same moment. The same key with a different subject, body, sender or recipients returns `409 IDEMPOTENCY_KEY_REUSED`. Keys are kept per project for as long as the email is stored.
+- **Missing fields:** a body that isn't valid JSON, or lacks a required field, returns `400 INVALID_REQUEST`; the message names the missing fields.
 - **Retries:** temporary failures are tried again, up to 5 attempts in total: 5 minutes after the first, then 10, 20 and 40 minutes (the wait doubles, at most one day). After repeated temporary failures to one receiving domain, Boshi pauses that domain for 15 minutes (`DomainThrottled`).
 - **Storage:** email bodies are deleted after 14 days, delivery attempts after 90, finished recipients after 30 (settings in production-setup.md). Status lookups for older emails return `404`.

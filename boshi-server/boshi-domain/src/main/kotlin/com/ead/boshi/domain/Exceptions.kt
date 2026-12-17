@@ -16,6 +16,10 @@ class SenderDomainNotVerifiedException(domain: String) : BoshiDomainException(
     "Sender domain is not verified: $domain"
 )
 
+class IdempotencyKeyReusedException(key: String) : BoshiDomainException(
+    "Idempotency key '$key' was already used for a different email"
+)
+
 class RecipientNotFoundException(id: Long) : BoshiDomainException("Recipient not found: $id")
 
 class DeliveryConfigurationException(message: String) : BoshiDomainException(message)

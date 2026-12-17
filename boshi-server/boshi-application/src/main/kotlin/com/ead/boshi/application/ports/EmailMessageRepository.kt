@@ -7,6 +7,7 @@ interface EmailMessageRepository {
     fun save(message: EmailMessage): EmailMessage
     fun findByMessageId(messageId: MessageId): EmailMessage?
     fun findByProjectAndMessageId(projectId: String, messageId: MessageId): EmailMessage?
+    fun findByProjectAndIdempotencyKey(projectId: String, idempotencyKey: String): EmailMessage?
     fun findAll(page: Int, limit: Int): List<EmailMessage>
     fun findAllByProject(projectId: String, page: Int, limit: Int): List<EmailMessage>
     fun countMessages(): Long
