@@ -58,8 +58,28 @@ class DemoMail(private val store: DemoStore) : StartupHook, ReadyHook, ShutdownH
     private val smtp = SmtpProtocolClient(SmtpTransportConfig(localHostname = hostname))
     private val dns = DnsJavaMxLookupClient(DnsConfig(servers = System.getenv("DNS_SERVERS") ?: "8.8.8.8,1.1.1.1"))
     private val subject = "Hello from Boshi."
-    private val text = "This is a test message from the Boshi mail playground. No action is needed.\r\n" +
-        "To report abuse or opt out, contact $contact."
+    private val page = System.getenv("DEMO_HOST")?.takeIf(String::isNotBlank)?.let { "https://$it" } ?: "(local preview)"
+    private val text = """
+        Hi there,
+
+        It worked! This is the test email you asked for on the Boshi demo:
+        $page
+
+        What is Boshi?
+        Boshi is an email server you run yourself. Apps use it to send
+        things like receipts, password resets and welcome messages.
+        Boshi delivered this email to you, just like it would for an app.
+
+        What do I do now?
+        Nothing. This was a one-time test. You have no account with us and
+        you are not on a mailing list.
+
+        Didn't ask for this?
+        Someone may have typed your address by mistake. To stop test emails
+        or report misuse, write to $contact.
+
+        The Boshi demo
+    """.trimIndent().replace("\n", "\r\n")
     @Volatile private var lastSuccess = System.nanoTime()
     fun ready() = DeliveryGate.ready && !Files.exists(Path.of("demo.paused")) &&
         System.nanoTime() - lastSuccess < TimeUnit.MINUTES.toNanos(2)

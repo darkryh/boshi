@@ -11,6 +11,18 @@ function say(message, tone = '') {
   statusLine.className = tone
 }
 
+// The envelope leaves, and a fresh one slides in with a stamp already used.
+function mailEnvelope() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  document.querySelector('form').animate([
+    { transform: 'none', easing: 'cubic-bezier(.3,0,.7,0)' },
+    { transform: 'translate(-2vw, 10px) rotate(-1.5deg)', offset: .14, easing: 'cubic-bezier(.6,0,.9,.4)' },
+    { transform: 'translate(115vw, -24vh) rotate(9deg)', opacity: 1, offset: .5, easing: 'steps(1)' },
+    { transform: 'translate(0, 60px)', opacity: 0, offset: .52, easing: 'cubic-bezier(.16,1,.3,1)' },
+    { transform: 'none', opacity: 1 }
+  ], { duration: 1500 })
+}
+
 function resetBudget() {
   blocked = false
   el('count').textContent = '2 per day'
@@ -68,6 +80,7 @@ document.querySelector('form').onsubmit = async event => {
       el('count').textContent = remaining + ' left'
       document.querySelectorAll('i').forEach((bar,i) => bar.classList.toggle('used', i >= remaining))
       if (response.status === 202) {
+        mailEnvelope()
         say(local && widget === undefined
           ? 'It worked! This email stayed on your computer.'
           : 'On its way! Check your inbox in a few minutes, and your spam folder too.', 'success')
