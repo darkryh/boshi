@@ -103,7 +103,8 @@ class Playground(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         name = "index.html" if self.path == "/" else self.path[1:]
         types = {"index.html": "text/html", "site.js": "text/javascript",
-                 "site.css": "text/css", "privacy.html": "text/html"}
+                 "site.css": "text/css", "privacy.html": "text/html",
+                 "favicon.svg": "image/svg+xml"}
         if name not in types:
             return self.send_error(404)
         self.send_response(200)

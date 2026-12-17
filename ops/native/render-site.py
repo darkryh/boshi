@@ -18,7 +18,7 @@ if not re.fullmatch(r"[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+", args.abuse_ad
 root = Path(__file__).resolve().parents[2]
 static = args.output / "site"
 static.mkdir(parents=True, exist_ok=True)
-for name in ("index.html", "privacy.html", "site.js", "site.css"):
+for name in ("index.html", "privacy.html", "site.js", "site.css", "favicon.svg"):
     text = (root / "site" / name).read_text()
     text = text.replace('content="local"', f'content="{args.public_site_key}"')
     (static / name).write_text(text.replace("abuse@example.org", args.abuse_address))

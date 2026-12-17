@@ -1,17 +1,27 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy and opt out · Boshi</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
-<main><section>
-<a href="/">← Mail playground</a>
+</head>
+<body>
+<header>
+<a class="brand" href="/"><img src="/favicon.svg" width="36" height="36" alt=""> Boshi</a>
+<a href="/">Back to the demo</a>
+</header>
+<main class="reading">
 <h1>Privacy and opt out</h1>
-<p>Use only a mailbox you own or have permission to contact. Each request sends one fixed message.</p>
-</section><section>
-<h2>How the demo works</h2>
-<p>We process your IP address to enforce two sends per network per UTC day. We keep keyed hashes for quotas and retries. The queue clears the recipient address after the final attempt. Unfinished entries expire after 48 hours during normal operation. Database backups may retain records for the backup retention period.</p>
-<p>Cloudflare Turnstile verifies requests. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a>.</p>
-<h2>Stop receiving demos</h2>
-<p>Contact <a href="mailto:abuse@example.org">abuse@example.org</a> to opt out or report abuse. A keyed hash of the address is retained to prevent further sends.</p>
-</section></main></html>
+<p class="lead">The demo sends one short test email each time you ask. Here’s what happens to your information.</p>
+<h2>Your email address</h2>
+<p>We use it to send the test. We clear it after the last delivery attempt, normally within 48 hours. Backup copies may keep it a little longer, until they expire.</p>
+<h2>Keeping the demo fair</h2>
+<p>We use your internet (IP) address to limit how many tests each network can send per day. To count tests and avoid sending twice, we keep coded versions of email and IP addresses instead of the originals.</p>
+<p>Cloudflare checks that requests come from a person. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a>.</p>
+<h2>Stop receiving test emails</h2>
+<p>Write to <a href="mailto:abuse@example.org">abuse@example.org</a> to opt out or report misuse. We’ll keep a coded version of your address so the demo can’t email you again.</p>
+</main>
+</body>
+</html>
