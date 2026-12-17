@@ -5,7 +5,10 @@ set -Eeuo pipefail
 umask 022
 digest=${1:?}
 [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
-[[ "$(cat /etc/boshi/role)" == demo ]]
+# A demo that shares its host with the application keeps its role separately.
+role=/etc/boshi/role
+if [[ -e /etc/boshi-demo/role ]]; then role=/etc/boshi-demo/role; fi
+[[ "$(cat "$role")" == demo ]]
 site=/srv/boshi-demo
 [[ -d "$site" ]]
 # Pages go last so they never refer to assets that are not in place yet.
