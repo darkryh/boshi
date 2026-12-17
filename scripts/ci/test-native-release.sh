@@ -39,6 +39,37 @@ release "$two"
 bash /input/release.sh demo "$one" rollback
 [[ $(readlink /opt/boshi-demo/current) == "releases/$one" ]]
 echo NATIVE_RELEASE_OK
+
+# Website releases: accept rendered files, refuse everything else and keep the old page.
+mkdir -p /srv/boshi-demo /tmp/site && cd /tmp/site
+for name in favicon.svg site.css site.js privacy.html index.html; do echo "new $name" >"$name"; done
+publish() { tar -cf ../site.tar ./* --transform 's|^\./||'; bash /input/site-release.sh "$(sha256sum ../site.tar | cut -d' ' -f1)" <../site.tar; }
+echo old >/srv/boshi-demo/index.html
+if bash /input/site-release.sh "$digest" <index.html; then exit 1; fi
+echo 'content="local"' >index.html
+if publish; then exit 1; fi
+rm index.html; ln -s /etc/passwd index.html
+if publish; then exit 1; fi
+rm index.html
+if publish; then exit 1; fi
+[[ $(cat /srv/boshi-demo/index.html) == old ]]
+echo 'new index.html' >index.html
+echo extra >extra.html
+publish
+[[ $(cat /srv/boshi-demo/index.html) == 'new index.html' && ! -e /srv/boshi-demo/extra.html ]]
+[[ $(stat -c%a /srv/boshi-demo/index.html) == 644 ]]
+echo app >/etc/boshi/role
+if publish; then exit 1; fi
+
+# The deployment key may only reach the two release commands.
+mkdir -p /usr/bin && printf '#!/bin/bash\nprintf "%%s\\n" "$*"\n' >/usr/bin/sudo && chmod +x /usr/bin/sudo
+run() { SSH_ORIGINAL_COMMAND="$1" bash /input/ssh-release.sh; }
+[[ $(run "sudo -n /usr/local/sbin/boshi-site-release $digest") == "-n /usr/local/sbin/boshi-site-release $digest" ]]
+run "sudo -n /usr/local/sbin/boshi-native-release demo $one $digest" >/dev/null
+for bad in "" id "sudo -n /usr/local/sbin/boshi-site-release x" "sudo -n /usr/local/sbin/boshi-site-release $digest; id"; do
+  if run "$bad"; then exit 1; fi
+done
+echo SITE_RELEASE_OK
 LINUX
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
