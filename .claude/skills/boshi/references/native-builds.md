@@ -1,5 +1,7 @@
 # JVM or native builds
 
+For an x86-64 Linux server, the ready-made `boshi-app-linux-x64` on the GitHub releases page is already a native build; production-setup.md step 5 shows how to download and verify it. Build yourself for other systems, or to run changes of your own.
+
 Boshi runs two ways. Both behave the same and read the same settings.
 
 | | JVM | Native (GraalVM) |
