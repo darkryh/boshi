@@ -94,7 +94,20 @@ Keep PostgreSQL listening on localhost only (the Debian/Ubuntu default).
 
 ## 5. Build Boshi
 
-There are no downloadable releases yet, so build from source. Pick one:
+**Download (recommended for x86-64 Linux servers).** Use the latest version from https://github.com/darkryh/boshi/releases:
+
+```sh
+VERSION=v1.0.0
+cd /tmp
+curl -fLO https://github.com/darkryh/boshi/releases/download/$VERSION/boshi-app-linux-x64
+curl -fLO https://github.com/darkryh/boshi/releases/download/$VERSION/SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing      # must print: boshi-app-linux-x64: OK
+sudo install -o root -g boshi -m 0750 boshi-app-linux-x64 /opt/boshi/boshi-app
+```
+
+Start command: `/opt/boshi/boshi-app`. It needs no Java. Check `uname -m` prints `x86_64` first; for ARM servers (`aarch64`), build from source.
+
+**Or build from source.** Pick one:
 
 - **JVM** (simplest, runs anywhere with Java 25): build with `./gradlew :boshi-server:boshi-app:installDist`, copy `boshi-server/boshi-app/build/install/boshi-app/` to `/opt/boshi/jvm/` on the server, and install JDK 25 there. Start command: `/opt/boshi/jvm/bin/boshi-app`.
 - **Native** (faster start, less memory, no Java on the server): build on Linux with GraalVM as described in [native-builds.md](native-builds.md), then copy `boshi-server/boshi-app/build/native/nativeCompile/boshi-app` to `/opt/boshi/boshi-app`. Start command: `/opt/boshi/boshi-app`.

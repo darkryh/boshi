@@ -31,7 +31,7 @@ Read only the file for the current question. For a first production install, go 
 - **Live startup needs** `SMTP_LOCAL_HOSTNAME` (the server's mail hostname, matching its reverse DNS) and `BOSHI_PROBE_HOSTS` (one or two outside SMTP servers Boshi may check on port 25). If neither probe host answers with STARTTLS, Boshi exits with `Outbound SMTP preflight failed`. It rechecks every 30 seconds while running and pauses sending, with HTTP 503, while checks fail.
 - **Sender domains.** Boshi only sends from addresses whose domain (or exact address) is active for the project. The first project gets `BOSHI_BOOTSTRAP_SENDER_DOMAIN` automatically; its default is `example.com`, so always set it.
 - **Production profile.** Set `KATALYST_PROFILE=prod`. `GET /ready/production` then also checks that keys, hostname and DKIM settings are real, and lists anything missing.
-- **No release downloads yet.** Build from source: JVM with JDK 25, or a native executable with GraalVM 25. A native build only runs on the operating system and CPU type it was built on, so build on Linux for a Linux VPS.
+- **Ready-made download for Linux x86-64.** Each release on GitHub (https://github.com/darkryh/boshi/releases) has `boshi-app-linux-x64`, a single executable that needs no Java, plus `SHA256SUMS`. For other systems (ARM servers, macOS), build from source: JVM with JDK 25, or native with GraalVM 25. A native build only runs on the operating system and CPU type it was built on.
 
 ## Try it locally
 
