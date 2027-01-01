@@ -16,8 +16,8 @@ dependencies {
     implementation(project(":boshi-server:boshi-mail-renderer"))
     testImplementation(libs.testcontainers.junit.jupiter)
     testImplementation(libs.katalyst.starter.test)
-    testImplementation("org.junit.jupiter:junit-jupiter:6.1.2")
-    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.2")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
+    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
 }
 
 katalyst {
