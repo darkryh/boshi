@@ -2,13 +2,13 @@
 # Core toolchain shared across all module
 kotlin = "2.5.0"
 katalyst = "1.0.0-RC1"
-kotest = "6.2.2"
-mockk = "1.14.11"
+kotest = "6.3.0"
+mockk = "1.14.13"
 jakartaMail = "2.1.5"
 angusMail = "2.0.5"
-utilsMailDkim = "3.3.0"
-apacheMime4j = "0.8.14"
-greenmail = "2.1.9"
+utilsMailDkim = "3.4.0"
+apacheMime4j = "0.8.16"
+greenmail = "2.1.19"
 testcontainers = "1.21.4"
 exposed = "1.6.2"
 
